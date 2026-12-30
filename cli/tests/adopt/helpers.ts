@@ -6,6 +6,7 @@ import { expect } from "vitest";
 import { buildCommandSchema } from "../../src/cli/outputSchemas";
 import { runCli } from "../../src/cli/run";
 import { referenceFolder } from "../../src/adopt/handover";
+import { fingerprintsDigest, sha256 } from "../../src/lifecycle/fingerprints";
 import { cleanupScratch as cleanup, scratch } from "../lifecycle/helpers";
 
 export { scratch } from "../lifecycle/helpers";
@@ -50,21 +51,43 @@ export async function write(root: string, files: Readonly<Record<string, string 
 }
 
 export function commit(root: string, message = "change"): void {
-  git(root, "add", "--all");
+  // The folder it is given only: at a repository's root, that is everything.
+  git(root, "add", "--all", ".");
   git(root, "commit", "--quiet", "--allow-empty", "--message", message);
 }
 
 export const read = (root: string, file: string) => readFile(path.join(root, file), "utf8");
 
-/** The flat Express API as a committed repository on a branch of its own, with these files changed (null removes one). */
-export async function repository(changes: Readonly<Record<string, string | null>> = {}, options: { branch?: string | null } = {}): Promise<string> {
-  const root = path.join(await scratch("praxis-adopt-test-"), "orders-api");
+/** What the other people of a repository have beside the backend's folder. */
+const OTHERS: Readonly<Record<string, string>> = {
+  "README.md": "# Shop\n\nserver/ is the API, web/ the website and mobile/ the app.\n",
+  "AGENTS.md": "# Shop\n\nUse English in commits.\n",
+  "Makefile": "api:\n\tcd server && npm run dev\n",
+  "web/package.json": '{"name":"web","private":true,"dependencies":{"next":"16.0.0","react-dom":"^19.0.0"}}\n',
+  "web/app/page.tsx": "export default function Page() {\n  return <h1>Orders</h1>;\n}\n",
+  "mobile/pubspec.yaml": "name: orders_app\n",
+  "mobile/lib/main.dart": "void main() {}\n",
+};
+
+/**
+ * The flat Express API as a committed repository on a branch of its own, with
+ * these files changed (null removes one). With a folder, the API is in that
+ * folder of a larger repository; the path returned is the API's.
+ */
+export async function repository(changes: Readonly<Record<string, string | null>> = {}, options: { branch?: string | null; folder?: string; others?: Readonly<Record<string, string | null>> } = {}): Promise<string> {
+  const top = path.join(await scratch("praxis-adopt-test-"), options.folder ? "shop" : "orders-api");
+  const root = path.join(top, options.folder ?? "");
   await cp(path.join(FIXTURES, "express-flat"), root, { recursive: true });
   repositories.push(root);
+  if (options.folder) {
+    const workflow = (await read(root, ".github/workflows/deploy.yml")).replace("    runs-on: ubuntu-latest\n", `    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: ${options.folder}\n`);
+    await write(root, { ".github": null });
+    await write(top, { ...OTHERS, ".github/workflows/deploy.yml": workflow, ...options.others });
+  }
   // The fixture's lockfile would be 200 KB; the tests that install write a real one.
   await write(root, { "package-lock.json": "{}\n", ".gitignore": "node_modules\ndist\n.env\nsrc/db/client\n", ...changes });
-  git(root, "init", "--quiet", "--initial-branch=main");
-  commit(root, "the project as it was");
+  git(top, "init", "--quiet", "--initial-branch=main");
+  commit(top, "the project as it was");
   if (options.branch !== null) git(root, "switch", "--quiet", "--create", options.branch ?? "adopt-praxis");
   return root;
 }
@@ -78,6 +101,24 @@ export async function manifest(packages: Readonly<Record<string, string | null>>
     if (version !== null) json.dependencies[name] = version;
   }
   return `${JSON.stringify({ ...json, ...fields }, null, 2)}\n`;
+}
+
+/** Makes an adopted project look as an older Praxis left it: `untouched` written differently, and another version recorded. Returns that file's current text. */
+export async function fromOlderPraxis(root: string, untouched: string): Promise<string> {
+  const current = await read(root, untouched);
+  const older = `// An older foundation wrote this line.\n${current}`;
+  const prints = JSON.parse(await read(root, "praxis.fingerprints.json"));
+  prints.files[untouched] = sha256(Buffer.from(older));
+  prints.files["src/app.ts"] = "0".repeat(64);
+  prints.praxisVersion = "2.5.0";
+  const text = `${JSON.stringify(prints, null, 2)}\n`;
+  const config = JSON.parse(await read(root, "praxis.config.json"));
+  await write(root, {
+    [untouched]: older,
+    "praxis.fingerprints.json": text,
+    "praxis.config.json": `${JSON.stringify({ ...config, praxisVersion: "2.5.0", fingerprints: fingerprintsDigest(text) }, null, 2)}\n`,
+  });
+  return current;
 }
 
 /** Runs the command with --json, checks the document against the schema and gives the exit code. */

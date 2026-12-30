@@ -101,7 +101,8 @@ beforeEach(async () => {
   });
   for (const tool of ["docker", "npm", "prisma"]) await chmod(path.join(tools, tool), 0o755);
   // The caller's shell names the live database too, as a developer's often does.
-  Object.assign(process.env, { PATH: `${tools}${path.delimiter}${process.env.PATH}`, DATABASE_URL: live, DIRECT_URL: live, REPORTS_DB_URL: live, PGHOST: "db.acme.io", AWS_SECRET_ACCESS_KEY: "from-the-shell" });
+  // A temporary folder of its own, so another adoption on this computer is not taken for a leftover.
+  Object.assign(process.env, { TMPDIR: tools, PATH: `${tools}${path.delimiter}${process.env.PATH}`, DATABASE_URL: live, DIRECT_URL: live, REPORTS_DB_URL: live, PGHOST: "db.acme.io", AWS_SECRET_ACCESS_KEY: "from-the-shell" });
 });
 
 afterEach(async () => {
@@ -386,7 +387,7 @@ describe("stage 2, add what is missing", () => {
     expect(data.findings).toEqual([]);
     expect(data).toMatchObject({ ok: true, stage: "move", files: ["praxis.adoption.json"] });
     expect(seen.live).toBe(0);
-    expect(data.steps[0].file).toBe(referenceFolder(root));
+    expect(data.steps[1].file).toBe(referenceFolder(root));
     expect(await read(referenceFolder(root), "src/modules/examples/service.ts")).toContain("// @praxis:service");
     const state = JSON.parse(await read(root, "praxis.adoption.json"));
     expect(state).toMatchObject({ stage: "move", exclude: expect.arrayContaining([".npmrc", ".github/workflows/ci.yml"]), started: { start: "npm run start", portVariable: "PORT", environment: ["API_KEY"] } });

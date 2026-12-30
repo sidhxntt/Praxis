@@ -89,6 +89,8 @@ resource "aws_eks_pod_identity_association" "application" {
   namespace       = "{{projectName}}"
   service_account = "{{projectName}}"
   role_arn        = aws_iam_role.application.arn
+  # The add-on in main.tf that hands the role to the pods; without it they get no credentials.
+  depends_on = [aws_eks_addon.pod_identity]
 }
 
 # For S3_BUCKET; README.md, "Object storage", has the overlay.

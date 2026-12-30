@@ -3,7 +3,7 @@ title: CLI
 description: Every praxiflow command and flag, with usage and an example for each.
 ---
 
-Find any `praxiflow` command or flag here. You need Node.js 20 or newer. Run the CLI with `npx praxiflow`, or install it with `npm install --global praxiflow` and drop the `npx`. There is no command to remove a module or change a project's stack, and none in the published version to adopt a project Praxis did not generate; see [What Praxis can and cannot do](/docs/help/limits).
+Find any `praxiflow` command or flag here. You need Node.js 20 or newer. Run the CLI with `npx praxiflow`, or install it with `npm install --global praxiflow` and drop the `npx`. There is no command to remove a module or change a project's stack; see [What Praxis can and cannot do](/docs/help/limits).
 
 Every command takes `-h` or `--help`, which prints examples, usage and options:
 
@@ -188,7 +188,7 @@ For an Express backend Praxis did not generate. Your agent moves it to the Praxi
 
 1. `praxiflow adopt --check` tells you whether the repository can be adopted, what stands in the way and how to fix each point, and what Praxis would add. It writes nothing.
 2. `praxiflow adopt` starts. Your agent writes tests that record what your API does today, and shows you the list of routes to confirm.
-3. `praxiflow adopt --next` checks the stage. When it passes, it adds what the next one needs and says what to do. After the fourth stage this is a Praxis project.
+3. `praxiflow adopt --next` checks the stage. When it passes, it adds what the next one needs and says what to do. After the third it lists the business logic that is not what it was, for you to read. After the fourth this is a Praxis project.
 
 The checks run your code in a temporary copy without your `.env` files, against a PostgreSQL started in Docker for the run, so your own database is never contacted. Praxis never changes your code and never commits. To undo an adoption, delete the branch. The whole path is in [Adopt an existing project](/docs/build/adopt-a-project).
 
@@ -197,10 +197,10 @@ The checks run your code in a temporary copy without your `.env` files, against 
 | `--check` | Report and write nothing. |
 | `--next` | Check the current stage and, when it passes, go to the next. |
 | `--config <file>` | Start with this configuration instead of the proposed one. It may only name the project. |
-| `--project <dir>` | The repository's root folder. Default: the current one. |
+| `--project <dir>` | The project's folder: the repository's root, or the backend's folder in it, such as `server`. Default: the current one. |
 | `--json` | One report with `blockers`, `findings`, `changes` and `steps`. |
 
-It needs TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a migration history, one application in the repository, no uncommitted changes, and a branch of its own. The exit code is 1 when something blocks the adoption or a check fails.
+It needs TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a migration history, no uncommitted changes in the project's folder, and a branch of its own. The exit code is 1 when something blocks the adoption or a check fails.
 
 ## List the choices
 

@@ -107,7 +107,7 @@ From praxiflow 2.6.0.
 | Tool | Inputs | What it does |
 | --- | --- | --- |
 | `feature` | `feature`, `project?`, `framework?` (`seo` only), `stack?` and `out?` (both required for a backend feature) | `seo` and `design` add files to the project and return the `steps` left to do and the files `skipped` because they exist. A backend feature writes reference code, not a drop-in, and a porting guide to `out`. |
-| `adopt` | `project?`, `check?`, `next?`, `config?` | Moves an existing Express backend to the Praxis architecture in place. With `check` it only reports: every `blockers` entry with its fix, what was `detected`, and what would change. Without it the adoption starts; with `next` it checks the current stage and returns `findings`, or the `steps` of the next one. A check takes minutes and needs Docker. |
+| `adopt` | `project?`, `check?`, `next?`, `config?` | Moves an existing Express backend to the Praxis architecture in place. With `check` it only reports: every `blockers` entry with its fix, what was `detected`, and what would change. Without it the adoption starts; with `next` it checks the current stage and returns `findings`, or the `steps` of the next one. After stages 3 and 4, `logic` lists the functions whose code is not what it was, for you to read. A check takes minutes and needs Docker. |
 
 `feature` never changes or overwrites a file. Do every step it returns, then build the project. See [the command](/docs/reference/cli#get-one-feature-for-any-project).
 

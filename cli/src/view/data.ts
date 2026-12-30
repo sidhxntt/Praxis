@@ -85,7 +85,7 @@ export interface ViewData {
     edges: ViewEdge[];
     /** The layer that holds feature modules and the folder they live in. */
     modules: { layer: string; root: string; features: string[] } | null;
-    /** doctor --architecture's findings, with file, line, rule and fix. */
+    /** doctor --architecture's errors and warnings, with file, line, rule and fix. */
     violations: ViewFinding[];
     /** Said when part of the panel does not apply. */
     note: string | null;
@@ -152,7 +152,7 @@ export async function assembleViewData(options: ViewDataOptions = {}): Promise<V
 
   const doctor = await runDoctor({ cwd: root, praxisVersion: running, templatesRoot, architecture: true });
   const findings = doctor.findings.map((finding) => toViewFinding(finding, record));
-  const violations = findings.filter((finding) => finding.code === "architecture");
+  const violations = findings.filter((finding) => finding.code === "architecture" && finding.severity !== "info");
 
   const layers: ViewLayer[] = record
     ? record.layers.map((layer) => ({

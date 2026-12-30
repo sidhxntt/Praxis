@@ -114,7 +114,7 @@ The other tools need a project Praxis generated. For one feature in somebody els
 
 When the user wants their existing Express backend on the Praxis architecture, call `adopt` and do what it returns:
 
-1. `check: true`. Show the user the blockers, what would change and the routes it found. Upgrading Express or Prisma, or moving to TypeScript, is a change of its own that comes first: never fold it into the adoption.
+1. `check: true`, with `project` set to the backend's folder when it is not the repository's root (`project: "server"`; keep passing it to every later tool). Show the user the blockers, what would change and the routes it found. Upgrading Express or Prisma, or moving to TypeScript, is a change of its own that comes first: never fold it into the adoption.
 2. Work on a branch of its own. Call `adopt` without `check`; it returns the `steps` of stage 1.
 3. Do the steps, commit, then call it with `next: true`. `ok: false` lists `findings` to fix; `ok: true` returns the steps of the next stage. A call takes minutes and needs Docker.
 4. Go on until `stage` is null. Then the other tools work on the project.
@@ -122,11 +122,14 @@ When the user wants their existing Express backend on the Praxis architecture, c
 Rules for it:
 
 - The user must see the whole list of routes in stage 1 and say what is missing. A route that is not listed is not checked.
+- Move files, split them, and correct imports and wiring as much as the layers need. Do not change business logic: no condition, calculation, query or message, and not the order in which things happen. When something looks like a bug or unsafe, leave it as it is and tell the user.
+- When stage 3 passes, `logic` compares every function with the old code. Show the user the whole list: for each entry, what differs and why. Put back what the move did not need, and write the reason beside the rest in the decision record. It is a list to read, not a check that fails: do not leave an entry out because the tests pass.
 - Record what the API does, not what it should do. If you find a bug or a security hole, tell the user and leave it: fixing it is a later change.
 - After stage 1 never edit `test/behaviour`. A failing test means the code changed behaviour.
 - `adopt/answer-changed` and `adopt/path-matching` mean an answer is not what the old code gave. Correct the code. Only when the user wants the change, add it to `accepted` in `praxis.adoption.json` with their reason.
 - Never add an entry to `exclude`, a `note` to a route, or a change to a copied test only to make a finding go away. Tell the user about each one.
 - Put no real secret in `praxis.adoption.json`, and no value that can send mail, charge a card or reach a real service: the application is started for real.
+- For a backend in a folder, commit only that folder. Outside it, change only the files the steps name, and tell the user.
 - Never run a migration yourself. The new one runs with the project's own deployment.
 
 ## The landing page

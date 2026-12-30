@@ -56,6 +56,8 @@ const ROUTER = "src/http/router.ts";
 export interface ApiShape {
   apiPrefix: string;
   runtime?: RuntimeInfo;
+  /** The project's folder in its repository, when it is not the root. */
+  folder?: string;
 }
 
 /**
@@ -68,7 +70,7 @@ export async function composeServed(config: PraxisConfig, shape: ApiShape, root?
   try {
     const record = path.join(scratch, ARCHITECTURE_RECORD_FILE);
     if (!existsSync(record)) {
-      await writeFile(record, JSON.stringify({ ...(shape.apiPrefix === DEFAULT_API_PREFIX ? {} : { apiPrefix: shape.apiPrefix }), ...(shape.runtime ? { runtime: shape.runtime } : {}) }));
+      await writeFile(record, JSON.stringify({ ...(shape.apiPrefix === DEFAULT_API_PREFIX ? {} : { apiPrefix: shape.apiPrefix }), ...(shape.runtime ? { runtime: shape.runtime } : {}), ...(shape.folder ? { folder: shape.folder } : {}) }));
     }
     const foundation = await composeFoundation(config, { templatesRoot, projectRoot: scratch });
     await foundation.dispose();

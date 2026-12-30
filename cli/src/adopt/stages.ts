@@ -14,7 +14,8 @@ import type { Finding } from "../verify/types";
 import { ADOPTION_FILE, Detected, git } from "./detect";
 import type { FoundationPlan } from "./foundation";
 import { DECISIONS_DIRECTORY } from "../foundation";
-import { anchorFindings, apiPrefixFor, ChangedCommand, excludeFindings, handOver, tryGenerators, verifyCopy } from "./handover";
+import { anchorFindings, apiPrefixFor, ChangedCommand, excludeFindings, handOver, movedLogic, tryGenerators, verifyCopy } from "./handover";
+import type { LogicReport } from "./logic";
 import { routeOf } from "./routes";
 import {
   acceptedLine, acceptedSchema, answerFindings, AnswerRecord, ANSWERS_FILE, askPaths, compareAnswers, Observation, observe, parseAnswers, recordAnswers, unusedAccepted,
@@ -62,6 +63,8 @@ const stateSchema = z.strictObject({
   apiPrefix: z.string().regex(/^(?:\/[A-Za-z0-9._~-]+)*$/),
   /** How praxiflow verify reaches the API in Compose, when that differs from Praxis's: see praxis.architecture.json. */
   runtime: z.strictObject({ service: z.string().optional(), port: z.number().int().optional(), healthPaths: z.array(z.string()).optional() }).optional(),
+  /** The project's folder in its repository, when it is not the root: see praxis.architecture.json. */
+  folder: z.string().min(1).optional(),
   /** Foundation files the project does without or keeps as its own; becomes exclude in praxis.config.json. */
   exclude: z.array(z.string().min(1)),
   routes: z.array(z.strictObject({ method: z.string().regex(/^[A-Z]+$/), path: z.string().startsWith("/"), source: z.string().optional(), note: z.string().min(1).optional() })).min(1),
@@ -96,6 +99,7 @@ export function newState(detected: Detected, config: object, startCommit: string
     app,
     environment: Object.fromEntries(names.map((name) => [name, ""])),
     apiPrefix: apiPrefixFor(detected.routes),
+    ...(detected.folder ? { folder: detected.folder } : {}),
     exclude: [],
     testsLeftOut: [],
     accepted: [],
@@ -153,6 +157,8 @@ export interface StageResult {
   records: Map<string, TreeFile>;
   /** Stage 1: what the old code answers. */
   answers?: AnswerRecord;
+  /** Stages 3 and 4, once they pass: what differs from the old code. For reading; it stops nothing. */
+  logic?: LogicReport;
 }
 
 export interface StageOptions {
@@ -189,14 +195,17 @@ export async function checkStage(root: string, state: AdoptionState, packageMana
     if (result.findings.length || state.stage === "behaviour" || state.stage === "foundation") return;
     const copy = sandbox.directory;
     if (state.stage === "move") {
+      progress("Comparing the functions with the old code");
+      result.logic = await movedLogic(root, state, options.plan.tree);
       progress("Checking the copy as a Praxis project");
-      result.records = await handOver(copy, state, options.templatesRoot, await changedCommands(root, state));
+      result.records = await handOver(copy, state, options.templatesRoot, await changedCommands(root, state), result.logic);
       result.findings = [...(await anchorFindings(copy)), ...ownFormat(await verifyCopy(copy, true, progress), result.records)];
     } else {
       await rm(path.join(copy, ANSWERS_FILE), { force: true });
       progress("Running praxiflow verify in full");
       result.findings = await verifyCopy(copy, false, progress);
       if (result.findings.length === 0) result.findings = await tryGenerators(copy, progress);
+      if (result.findings.length === 0) result.logic = await movedLogic(root, state, options.plan.tree);
     }
   });
   return result;
@@ -210,10 +219,22 @@ async function recordedAnswers(root: string, state: AdoptionState, findings: Fin
   return undefined;
 }
 
+async function decisions(root: string): Promise<{ files: string[]; text: string }> {
+  const files = git(root, "ls-files", "-z", "--", DECISIONS_DIRECTORY).output.split("\0").filter(Boolean);
+  return { files, text: (await Promise.all(files.map((file) => readFile(path.join(root, file), "utf8").catch(() => "")))).join("\n") };
+}
+
+/** Code that differs from the old and is not in the decision record: it changed after that was written, or its entry was taken out. */
+export async function unrecordedLogic(root: string, logic: LogicReport): Promise<LogicReport["functions"]> {
+  const { text } = await decisions(root);
+  return logic.functions
+    .map((item) => ({ ...item, differences: item.differences.filter(({ before, after }) => [before, after].some((code) => code !== null && !text.includes(code))) }))
+    .filter((item) => item.differences.length > 0);
+}
+
 /** Changes that were accepted after the decision record was written, and are not in it. */
 async function undecided(root: string, state: AdoptionState): Promise<Finding[]> {
-  const files = git(root, "ls-files", "-z", "--", DECISIONS_DIRECTORY).output.split("\0").filter(Boolean);
-  const text = (await Promise.all(files.map((file) => readFile(path.join(root, file), "utf8").catch(() => "")))).join("\n");
+  const { files, text } = await decisions(root);
   const missing = (state.accepted ?? []).filter((item) => item.what.some((what) => !text.includes(`\`${what}\``)));
   if (missing.length === 0) return [];
   return [finding("accepted-undecided", "The adoption's decision record does not have every change that was accepted.", `Add under "Answers that changed":\n${missing.map((item) => `- ${acceptedLine(item)}`).join("\n")}`, files.find((file) => file.endsWith("-adopt-praxis.md")) ?? DECISIONS_DIRECTORY)];
@@ -222,7 +243,7 @@ async function undecided(root: string, state: AdoptionState): Promise<Finding[]>
 /** Scripts that run a built file, and are not what they were: a host may have the old line itself. */
 export async function changedCommands(root: string, state: AdoptionState): Promise<ChangedCommand[]> {
   const scriptsOf = (text: string) => ((JSON.parse(text) as { scripts?: Record<string, string> }).scripts ?? {});
-  const before = git(root, "show", `${state.startCommit}:package.json`);
+  const before = git(root, "show", `${state.startCommit}:./package.json`);
   if (!before.ok) return [];
   const now = scriptsOf(await readFile(path.join(root, "package.json"), "utf8"));
   return Object.entries(scriptsOf(before.output))
@@ -277,7 +298,7 @@ function changedTests(files: ReadonlyMap<string, string>, state: AdoptionState):
 
 /** An applied migration must never change: every one the project had is byte for byte what it was. */
 function changedMigrations(root: string, startCommit: string): Finding[] {
-  return git(root, "diff", "--name-status", "--no-renames", startCommit, "HEAD", "--", "prisma/migrations").output.split("\n").filter(Boolean)
+  return git(root, "diff", "--name-status", "--no-renames", "--relative", startCommit, "HEAD", "--", "prisma/migrations").output.split("\n").filter(Boolean)
     .map((line) => line.split("\t"))
     .filter(([status]) => status !== "A")
     .map(([status, file]) => finding("migration-changed", `This migration was ${status === "D" ? "deleted" : "changed"} since the adoption started. It may be applied on a live database.`, `Restore it: git checkout ${startCommit.slice(0, 12)} -- ${file}`, file));
@@ -290,7 +311,7 @@ async function foundationFindings(root: string, state: AdoptionState): Promise<F
   const { entry } = state.app;
   if (entry && !existsSync(path.join(root, entry))) findings.push(finding("entry-changed", "The application's entry file is gone. It moves in stage 3, not before.", "Restore it, so this stage changes nothing the application runs.", entry));
   const startScript = (text: string) => (JSON.parse(text) as { scripts?: Record<string, string> }).scripts?.start;
-  const before = git(root, "show", `${state.startCommit}:package.json`);
+  const before = git(root, "show", `${state.startCommit}:./package.json`);
   if (before.ok && startScript(before.output) !== startScript(await readFile(path.join(root, "package.json"), "utf8"))) {
     findings.push(finding("entry-changed", "The start script changed. The application must still start the old way in this stage.", `Put it back: "start": ${JSON.stringify(startScript(before.output))}`, "package.json"));
   }
@@ -456,6 +477,7 @@ export function behaviourSteps(state: AdoptionState): FeatureStep[] {
   const { app } = state;
   const empty = Object.entries(state.environment).filter(([, value]) => value === "").map(([name]) => name);
   return [
+    ...(state.folder ? [{ do: `This project is the folder ${state.folder}/ of its repository. Every path and command in these steps is inside it: work there, or give the praxiflow commands --project ${state.folder}. Commit only that folder. The other folders are other people's; merging the main branch into this one is fine at any time.` }] : []),
     { file: ADOPTION_FILE, do: `Complete the list of routes. These ${state.routes.length} were found by reading the code; add every one that is registered another way, then show the person the whole list and ask whether anything is missing.` },
     { file: ADOPTION_FILE, do: `Check "app": it builds with ${app.build ?? "no build command"}, starts with ${app.start}, listens on ${app.portVariable ? `the port in ${app.portVariable}` : `port ${app.port}`} and is tested with ${app.test ?? "no command"}.${empty.length ? ` Give a test value under "environment" to the variables it needs: ${empty.join(", ")}. Never a real secret: the file is committed.` : ""} The project's own tests get an empty PostgreSQL whose user may create more databases, such as one named *_test. No other service runs: for tests that need one (file storage, Redis), start it yourself and give its address here, or set app.test to a command that leaves them out by name. List those names under "testsLeftOut"; they go in the decision record.` },
     {

@@ -229,7 +229,7 @@ A relative path is taken from the current folder, and the project is the one tha
 `praxiflow` alone inside a project, or `praxiflow status`, prints one screen:
 
 ```text
-api  . · Praxis 2.6.0
+api  . · Praxis 2.7.0
 
 Architecture
   Backend       TypeScript + Express (server)
@@ -240,7 +240,7 @@ Architecture
 Health
   ✓ doctor: no drift
   ✗ agent files: 2 stale: praxis.architecture.json, AGENTS.md
-  ✓ version: up to date (2.6.0)
+  ✓ version: up to date (2.7.0)
 
 Can be added
   Modules       auth.jwt, auth.clerk, auth.supabase, auth.social,
@@ -340,12 +340,14 @@ Code: `cli/src/cli/feature.ts`, with the list of features in `cli/src/cli/catalo
 From 2.6.0.
 
 ```bash
-praxiflow adopt --check        # at the repository's root: can it be adopted, and what would change?
+praxiflow adopt --check        # in the project's folder: can it be adopted, and what would change?
 praxiflow adopt                # start: writes praxis.adoption.json and gives the steps of stage 1
 praxiflow adopt --next         # check the current stage; when it passes, go to the next
 ```
 
-`adopt` brings a repository Praxis did not generate onto the Praxis architecture, in place. The plan and its decisions are in `docs/superpowers/specs/2026-12-29-adopt-existing-project.md`. This release takes Express backends only: TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a history in `prisma/migrations`, and one application at the repository's root.
+`adopt` brings a repository Praxis did not generate onto the Praxis architecture, in place. The plan and its decisions are in `docs/superpowers/specs/2026-12-29-adopt-existing-project.md`. This release takes Express backends only: TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a history in `prisma/migrations`. The application is at the repository's root, or in a folder of it.
+
+**A backend in a folder.** `praxiflow adopt --project server`, or `adopt` inside `server/`, adopts that folder where it is, beside `web/` or a mobile app. Everything Praxis writes goes in the folder, and every later command works there or with `--project server`. Changes, commits and uncommitted work of others elsewhere in the repository do not matter to it. Praxis changes no file outside the folder; the steps ask the agent to change four at the repository's root, because they are read only there: a CI workflow for the folder (written, ready to copy, in the reference folder), `dependabot.yml`, `AGENTS.md` and `CLAUDE.md`, and `.mcp.json`. The folder must build on its own: `workspace` means its lockfile is that of a JavaScript workspace above it, `outside-code` that it imports files beside it, and each says what to do. The design is in `docs/superpowers/specs/2026-12-29-adopt-backend-in-a-folder.md`.
 
 `--check` reads the repository and writes nothing. Its report has:
 
@@ -356,28 +358,38 @@ praxiflow adopt --next         # check the current stage; when it passes, go to 
 
 It exits 1 when there are blockers. It never reads a `.env` file, and never repeats a value: a database address written in the code is reported by file and line.
 
-`adopt` writes `praxis.adoption.json`: the configuration (or the one from `--config`, which may only name the project), the commit it started from, the stage, and what the agent completes. `app` says how the application is built, started and tested; `routes` lists every route; `environment` holds test values for its variables; `apiPrefix` and `runtime` become the fields of that name in `praxis.architecture.json`, and `exclude` the one in `praxis.config.json`. `testsLeftOut` names the project's tests that need a service `adopt` does not run, and `accepted` the changes to its answers the person wants. `praxis.config.json` is written in stage 4 only, so until then every other project command refuses.
+`adopt` writes `praxis.adoption.json`: the configuration (or the one from `--config`, which may only name the project), the commit it started from, the stage, and what the agent completes. `app` says how the application is built, started and tested; `routes` lists every route; `environment` holds test values for its variables; `apiPrefix`, `runtime` and, for a backend in a folder of its repository, `folder` become the fields of that name in `praxis.architecture.json`, and `exclude` the one in `praxis.config.json`. `testsLeftOut` names the project's tests that need a service `adopt` does not run, and `accepted` the changes to its answers the person wants. `praxis.config.json` is written in stage 4 only, so until then every other project command refuses.
 
 | Stage | The agent | `--next` passes when |
 | --- | --- | --- |
 | 1. Record behaviour | Completes the list of routes with the person, and writes `test/behaviour/*.behaviour.mjs`: tests for Node's own runner that send requests to `BASE_URL` and import nothing from the project | The project installs, builds and passes its own tests. The behaviour tests pass on the unchanged code, reach every listed route with an answer below 400 (or the route has a `note` saying why it cannot), find no route the list lacks, pass a second time on an empty database, and fail against a server that answers everything wrong |
 | 2. Add what is missing | Installs the added packages and adds the model and generator the steps give to `prisma/schema.prisma` | The same, with the behaviour tests unchanged, every earlier migration byte for byte what it was, the application still starting from its old entry, and every answer what it was |
-| 3. Move the code | Moves each feature into `src/modules`, merges the composition root, and copies tests and settings from the reference folder the steps name: what Praxis writes for a new project with this configuration, with one generated module as the example | The behaviour tests pass unchanged and every answer is what it was; the start command, port and variables are what they were; the old entry is gone; `exclude` covers nothing the commands work on; and, on a copy that has the Praxis records, `verify --fast` has nothing to say, notes included, and `add endpoint` can work on every module |
+| 3. Move the code | Moves each feature into `src/modules`, merges the composition root, and copies tests and settings from the reference folder the steps name: what Praxis writes for a new project with this configuration, with one generated module as the example. It does not change business logic | The behaviour tests pass unchanged and every answer is what it was; the start command, port and variables are what they were; the old entry is gone; `exclude` covers nothing the commands work on; and, on a copy that has the Praxis records, `verify --fast` has nothing to say, notes included, and `add endpoint` can work on every module |
 | 4. Hand over | Completes the decision record, joins its own `AGENTS.md` and README with Praxis's, and adds `verify` to its own CI | On a copy, the full `verify` passes, then again after `add resource`, and `add endpoint` on every module. `praxis.adoption.json` and `praxis.adoption.answers.json` are removed, and the project is a Praxis project |
 
 When stage 1 passes, Praxis writes the files of stage 2: `src/config`, `src/platform`, `src/http` (without the router), `openapi/openapi.yaml` and a migration for the `idempotency_keys` table, dated after the project's last one. It adds the packages they import to `package.json`. Nothing runs these files yet. A file the project already has is never written, and a file that imports one of those waits for stage 3. So does everything that changes how the project is built, tested, started or deployed: a `Dockerfile` that appears early makes some hosts build the project differently.
 
 **The answers.** The behaviour tests check what the agent thought of; `adopt` records the rest. In stage 1 it runs them twice and keeps, for each route and status, the fields and types of the JSON, the content type, the headers and the names of cookies, in `praxis.adoption.answers.json`: names, never values. It also asks for each `GET` route without signing in, with a trailing slash and in capitals. The later stages compare. A field that is gone or new, another type, a missing header or status, a list that lost its order (when six or more items showed one) is `adopt/answer-changed`; another treatment of paths is `adopt/path-matching`. What differed between the two first runs is not compared, and a difference is reported only when a second run shows it too. A change the person wants goes under `accepted` in `praxis.adoption.json`, as `{ "route", "what", "reason" }`, and from there into the decision record, next to the start commands that changed and the tests that were left out.
 
+**The business logic.** Moving and splitting files is the work of stage 3; changing a condition, a calculation, a query, a message or the order of effects is not, and the first step says so. When stage 3 passes, and again in stage 4, `adopt` compares every function of the start commit with the committed code (`logic` in `--json`). It is a list for a person to read, and never stops a stage.
+
+- A function is found again by its name, its route, or the code it has. What it did may be spread over the functions the new one calls: a handler is compared with its route, service and repository together. Comments, types, formatting, import paths, new names for variables and constants that got a name do not count.
+- `same` counts the functions with the same code and `moved` those that were split or connected in another way with nothing found missing. `functions` has the rest: each with its old and new place and its `differences`, a `kind` with the code `before` and `after`. Changed and lost decisions come first, new ones after.
+- A check before a route's handler, such as `requireAdmin`, is looked for beside the new handler and on its router. A condition that stopped the function and no longer does is a changed condition.
+- A lost check, query field or text that some other function still has is listed with that place under `elsewhere`.
+- Tests, settings and generated clients are not compared, and code Praxis writes itself is not listed as new. A text that may be a secret is not repeated.
+
+The list goes under "Code to read" in the adoption's decision record. The agent shows it to the person, puts back what the move did not need, and writes the reason beside the rest. The last `--next` names the entries the record does not have. The comparison reads code and does not run it, so it supports the review of the pull request and does not replace it.
+
 **Where the checks run.** `--next` needs a clean Git tree on a branch of its own. It copies the committed files to a temporary folder, without any `.env` file (a committed one included) and without links that lead out of the project. Its commands get a small environment: `PATH`, `HOME` and the like, the values under `environment`, and every database variable set to a PostgreSQL that `adopt` starts in Docker on `127.0.0.1` and removes. Nothing else from the shell is passed on, and the credential files of AWS, Google Cloud, Azure and `psql` are pointed at nothing. The project itself is not touched until every check passed, and then all files are put in place or none, so an interrupted run (exit code 130) leaves it as it was.
 
-When stage 3 passes, Praxis writes the records it just checked: `praxis.config.json`, `praxis.architecture.json`, `praxis.fingerprints.json`, the agent files and two decision records. The fingerprints are those of the files this version writes, as for a generated project, so the project's own versions count as edited: `doctor` finds no drift, and `upgrade` never overwrites them. `exclude` starts with three entries: the template's own copy of the idempotency migration, `ci.yml` where the project has workflows, and `.npmrc`, whose `engine-strict` would stop an install on a host with another npm.
+When stage 3 passes, Praxis writes the records it just checked: `praxis.config.json`, `praxis.architecture.json`, `praxis.fingerprints.json`, the agent files and two decision records. The fingerprints are those of the files this version writes, as for a generated project, so the project's own versions count as edited: `doctor` finds no drift, and `upgrade` never overwrites them. `exclude` starts with three entries: the template's own copy of the idempotency migration, `ci.yml` where the project has workflows, and `.npmrc`, whose `engine-strict` would stop an install on a host with another npm. For a backend in a folder it has `.github/` and `.gitleaks.toml` instead of `ci.yml`.
 
 This does not make the run harmless for other services: the application starts for real, so give it test values that cannot send mail or charge cards.
 
 A finding has the same fields as one of `verify`: `file`, `line`, `rule` (`adopt/<rule>`), `message` and `fix`. The exit code is 1 with findings or blockers, 2 when no adoption has started or `praxis.adoption.json` is not valid, and 3 without Docker. To undo an adoption, delete the branch.
 
-Code: `cli/src/adopt/`. Tests: `cli/tests/adopt/`, with an Express API Praxis did not write as the fixture. `PRAXIS_ADOPT_E2E=1 npx vitest run tests/adopt/e2e.test.ts` runs a whole adoption, done by hand in `handAdopted.ts`, with the real npm, Prisma, PostgreSQL, Compose and Jest, then `verify`, `add resource` and `add endpoint` on the result. `PRAXIS_ADOPT_GRADE=<folder>` runs the fixture's behaviour tests against an adoption of the same API that an agent did.
+Code: `cli/src/adopt/`; the comparison is `logic.ts`, which knows no language or framework, with a reader per language (`logicTypescript.ts`) and what is Express's in `handover.ts`. Tests: `cli/tests/adopt/`, with an Express API Praxis did not write as the fixture. `PRAXIS_ADOPT_E2E=1 npx vitest run tests/adopt/e2e.test.ts` runs a whole adoption, done by hand in `handAdopted.ts`, with the real npm, Prisma, PostgreSQL, Compose and Jest, then `verify`, the generators, `add`, `doctor` and `upgrade` on the result: once in a repository of its own, once as the folder `server/` of a larger one. `PRAXIS_ADOPT_GRADE=<folder>` runs the fixture's behaviour tests against an adoption of the same API that an agent did.
 
 ## praxiflow upgrade
 

@@ -251,6 +251,7 @@ const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" 
   adopt: {
     examples: [
       "praxiflow adopt --check                          # can this repository be adopted?",
+      "praxiflow adopt --check --project server         # the backend in the folder server/",
       "praxiflow adopt                                  # start: writes praxis.adoption.json",
       "praxiflow adopt --next                           # check this stage, go to the next",
     ],

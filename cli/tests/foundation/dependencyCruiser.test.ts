@@ -11,6 +11,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildArchitectureRecord, renderDependencyCruiserConfig } from "../../src/foundation";
+import { checkExpressImports } from "../../src/foundation/expressImports";
 import { INPUTS } from "./fixtures";
 
 const run = promisify(execFile);
@@ -104,6 +105,21 @@ const VIOLATIONS: Array<{ name: string; file: string; contents: string; rule: st
     rule: "praxis-jobs-module-public-entry",
     to: "src/modules/orders/service.ts",
   },
+  {
+    name: "a route with a type-only import of the database adapter",
+    file: "src/modules/orders/routes.ts",
+    contents: 'import { placeOrder } from "./service";\nimport type { database } from "../../platform/database.js";\nexport const ordersRouter = (db: typeof database) => ({ placeOrder, db });\n',
+    rule: "praxis-data-access",
+    to: "src/platform/database.ts",
+  },
+];
+
+/** The rule doctor --architecture names for a rule of the config. */
+const DOCTOR_RULES: Array<[RegExp, string]> = [
+  [/^praxis-data-access$/, "data-access"],
+  [/module-public-entry$/, "module-internals"],
+  [/^praxis-flow-/, "call-order"],
+  [/^praxis-layer-/, "layer-import"],
 ];
 
 interface Violation {
@@ -114,7 +130,8 @@ interface Violation {
 
 describe("dependency-cruiser with the generated config", () => {
   const bin = findDependencyCruiser();
-  const config = renderDependencyCruiserConfig(buildArchitectureRecord(INPUTS.express));
+  const record = buildArchitectureRecord(INPUTS.express);
+  const config = renderDependencyCruiserConfig(record);
   let base: string;
 
   beforeAll(async () => {
@@ -149,6 +166,7 @@ describe("dependency-cruiser with the generated config", () => {
 
   it("accepts the clean layout, including router.ts mounting modules and tests reaching into modules", async () => {
     expect(await cruise("clean", {})).toEqual([]);
+    expect(checkExpressImports(record, new Map(Object.entries({ ...CLEAN, ".dependency-cruiser.cjs": config })))).toEqual([]);
   });
 
   it.each(VIOLATIONS)("reports $name as $rule", async ({ name, file, contents, rule, to }) => {
@@ -156,5 +174,13 @@ describe("dependency-cruiser with the generated config", () => {
     expect(violations.map((violation) => ({ from: violation.from, to: violation.to, rule: violation.rule.name }))).toEqual([
       { from: file, to, rule },
     ]);
+    // doctor --architecture reports the same import without the tool.
+    const doctor = checkExpressImports(record, new Map(Object.entries({ ...CLEAN, [file]: contents, ".dependency-cruiser.cjs": config })));
+    expect(doctor).toEqual([expect.objectContaining({
+      file,
+      severity: "error",
+      rule: DOCTOR_RULES.find(([name]) => name.test(rule))![1],
+      message: expect.stringContaining(`${file} imports ${to}: `),
+    })]);
   });
 });

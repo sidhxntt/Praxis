@@ -14,6 +14,7 @@ import {
   GENERATOR_IDS,
   NODE_PACKAGE_MANAGERS,
   NodePackageManager,
+  RecordedShape,
   SERVER_STACKS,
   SERVERLESS_PLATFORMS,
   ServerArchitectureRecord,
@@ -216,6 +217,7 @@ const recordFields = {
   $schema: z.string(),
   architectureVersion: z.literal(ARCHITECTURE_VERSION),
   praxisVersion: z.string().regex(VERSION),
+  upgradedFrom: z.string().regex(VERSION).optional(),
   language: z.enum(["typescript", "python", "go"]),
   packageManager: z.enum(NODE_PACKAGE_MANAGERS),
   root: relativePath,
@@ -267,9 +269,11 @@ const runtimeSchema = z
 
 const apiPrefixSchema = z.string().regex(/^(?:\/[A-Za-z0-9._~-]+)*$/, { message: 'must be a path such as /api, without a trailing slash, or "" for routes at the root' });
 
+const folderSchema = z.string().refine((value) => value !== "" && value !== "." && isRelativePath(value) && !value.endsWith("/"), { message: "must be the project's folder in its repository, such as server or apps/api" });
+
 export const architectureRecordSchema = z
   .discriminatedUnion("architecture", [
-    z.object({ ...recordFields, architecture: z.literal("server"), stack: z.enum(SERVER_STACKS), apiPrefix: apiPrefixSchema.optional(), runtime: runtimeSchema.optional() }).strict(),
+    z.object({ ...recordFields, architecture: z.literal("server"), stack: z.enum(SERVER_STACKS), apiPrefix: apiPrefixSchema.optional(), runtime: runtimeSchema.optional(), folder: folderSchema.optional() }).strict(),
     z.object({ ...recordFields, architecture: z.literal("serverless"), platform: z.enum(SERVERLESS_PLATFORMS) }).strict(),
   ])
   .superRefine((record, context) => {
@@ -298,12 +302,19 @@ export const architectureRecordSchema = z
     });
   });
 
-/** What a record says about an API Praxis did not lay out, for the foundation composed beside it; nothing when it is absent or malformed. */
-export function apiShapeOf(value: unknown): Pick<ServerArchitectureRecord, "apiPrefix" | "runtime"> {
+/** What a record says that the configuration does not (RecordedShape), for the foundation composed beside it; nothing when it is absent or malformed. */
+export function apiShapeOf(value: unknown): RecordedShape {
   const raw = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const prefix = apiPrefixSchema.safeParse(raw.apiPrefix);
   const runtime = runtimeSchema.safeParse(raw.runtime);
-  return { ...(prefix.success ? { apiPrefix: prefix.data } : {}), ...(runtime.success ? { runtime: runtime.data } : {}) };
+  const folder = folderSchema.safeParse(raw.folder);
+  const upgradedFrom = recordFields.upgradedFrom.safeParse(raw.upgradedFrom);
+  return {
+    ...(prefix.success ? { apiPrefix: prefix.data } : {}),
+    ...(runtime.success ? { runtime: runtime.data } : {}),
+    ...(folder.success && raw.folder !== undefined ? { folder: folder.data } : {}),
+    ...(upgradedFrom.success && raw.upgradedFrom !== undefined ? { upgradedFrom: upgradedFrom.data } : {}),
+  };
 }
 
 /** Parses a record read from disk; throws a readable error when it is invalid. */
@@ -336,6 +347,7 @@ const TOP_KEYS = [
   "$schema",
   "architectureVersion",
   "praxisVersion",
+  "upgradedFrom",
   "architecture",
   "stack",
   "platform",
@@ -348,6 +360,7 @@ const TOP_KEYS = [
   "contracts",
   "apiPrefix",
   "runtime",
+  "folder",
   "anchors",
   "envAccess",
   "tests",

@@ -21,7 +21,7 @@ import {
   stackDescriptor,
 } from "../foundation";
 import { apiShapeOf, canonicalArchitectureRecord, FEATURE_NAME } from "../foundation/record";
-import { ServerArchitectureRecord } from "../foundation/types";
+import { backendKind, RecordedShape } from "../foundation/types";
 
 /**
  * foundation.core (spec 10.1, 10.5, 10.6): the architecture record and every
@@ -66,6 +66,8 @@ export interface FoundationOptions {
    * what praxiflow sync writes for it. A fresh project has none.
    */
   projectRoot?: string;
+  /** praxiflow upgrade: the version the record names as upgradedFrom, when it names none yet. */
+  upgradedFrom?: string;
 }
 
 /** Does this module list compose foundation.core? */
@@ -77,10 +79,14 @@ export async function writeFoundation(staging: string, config: PraxisConfig, opt
   const v4 = asConfigV4(config);
   const features = [...(options.features ?? []), ...(options.projectRoot ? await projectFeatures(options.projectRoot, v4) : [])];
   const composed = await foundationRecord(staging, v4, options.praxisVersion, features);
-  // Where an existing project serves its API is its own: kept, as its features are.
-  const record = composed.architecture === "server" && options.projectRoot
-    ? canonicalArchitectureRecord({ ...composed, ...(await recordedApiShape(options.projectRoot)) })
-    : composed;
+  // What an existing project serves where, and what it was upgraded from, is its own: kept, as its features are.
+  const { upgradedFrom = options.upgradedFrom, ...shape } = options.projectRoot ? await recordedApiShape(options.projectRoot) : {} as RecordedShape;
+  const record = canonicalArchitectureRecord({
+    ...composed,
+    ...(composed.architecture === "server" ? shape : {}),
+    // Supabase has no check that reads it.
+    ...(upgradedFrom && backendKind(composed) !== "supabase" ? { upgradedFrom } : {}),
+  } as ArchitectureRecord);
   const backend = v4.backend!;
   const files: Record<string, string> = {
     [ARCHITECTURE_RECORD_FILE]: serializeArchitectureRecord(record),
@@ -288,8 +294,8 @@ export async function recordedFeatures(projectRoot: string): Promise<string[] | 
   return features.filter((feature): feature is string => typeof feature === "string" && FEATURE_NAME.test(feature));
 }
 
-/** The apiPrefix and runtime of a project's praxis.architecture.json, when it has them. */
-export async function recordedApiShape(projectRoot: string): Promise<Pick<ServerArchitectureRecord, "apiPrefix" | "runtime">> {
+/** The apiPrefix, runtime, folder and upgradedFrom of a project's praxis.architecture.json, when it has them. */
+export async function recordedApiShape(projectRoot: string): Promise<RecordedShape> {
   try {
     return apiShapeOf(JSON.parse(await readFile(path.join(projectRoot, ARCHITECTURE_RECORD_FILE), "utf8")));
   } catch {

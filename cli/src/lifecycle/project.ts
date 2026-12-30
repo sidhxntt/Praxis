@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -49,12 +49,33 @@ export function findProjectRoot(start: string): string | undefined {
   }
 }
 
+/** Praxis projects one or two folders below, such as server/ or apps/api/. */
+function projectsBelow(start: string, depth = 2): string[] {
+  let folders: string[];
+  try {
+    folders = readdirSync(start, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && entry.name !== "node_modules").map((entry) => entry.name).sort();
+  } catch {
+    return [];
+  }
+  return folders.flatMap((folder) => {
+    if (existsSync(path.join(start, folder, CONFIG_FILE))) return [folder];
+    return depth > 1 ? projectsBelow(path.join(start, folder), depth - 1).map((inner) => `${folder}/${inner}`) : [];
+  });
+}
+
 /**
  * What every project command says outside a project, in the terminal, with
  * --json and from the MCP tools: what is wrong with what was looked for, and
  * what to do about it.
  */
 export function notAProject(start: string): { message: string; fix: string } {
+  const below = projectsBelow(path.resolve(start));
+  if (below.length > 0) {
+    return {
+      message: `${path.resolve(start)} is not a Praxis project itself: there is no ${CONFIG_FILE} in it or in the folders above it. ${below.length === 1 ? "The project is" : "Projects are"} in ${below.join(", ")}.`,
+      fix: `Run the command in that folder, or add --project ${below[0]}${below.length > 1 ? " (or another of them)" : ""}. With the MCP tools, pass "project": "${below[0]}".`,
+    };
+  }
   return {
     message: `${path.resolve(start)} is not a Praxis project: there is no ${CONFIG_FILE} in it or in the folders above it.`,
     fix: "Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.",
@@ -144,6 +165,8 @@ export async function composeFoundation(
      * folders (what praxiflow sync records) are kept.
      */
     projectRoot?: string;
+    /** praxiflow upgrade: the version the architecture record names as upgradedFrom. */
+    upgradedFrom?: string;
   } = {},
 ): Promise<Foundation> {
   const parent = await mkdtemp(path.join(os.tmpdir(), "praxis-foundation-"));
@@ -168,6 +191,7 @@ export async function composeFoundation(
         decisionDate,
         features,
         projectRoot: options.projectRoot,
+        upgradedFrom: options.upgradedFrom,
       }),
     });
     return {

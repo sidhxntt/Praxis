@@ -72,6 +72,30 @@
     },
     {
       "scope": "backend",
+      "file": "infra/terraform/main.tf",
+      "find": "  name = \"{{projectName}}-${var.environment}\"\n",
+      "replace": "  name = \"{{projectName}}-${var.environment}${var.recovery ? \"-rec\" : \"\"}\"\n",
+      "cloud": "azure",
+      "capability": "disaster-recovery"
+    },
+    {
+      "scope": "backend",
+      "file": "infra/terraform/main.tf",
+      "find": "  dns_prefix                        = local.name\n",
+      "replace": "  dns_prefix                        = substr(local.name, 0, 54) # The most Azure takes; -rec can pass it.\n",
+      "cloud": "azure",
+      "capability": "disaster-recovery"
+    },
+    {
+      "scope": "backend",
+      "file": "infra/terraform/main.tf",
+      "find": "  high_availability {\n    mode                      = \"ZoneRedundant\"\n    standby_availability_zone = \"2\"\n  }\n",
+      "replace": "  # The recovery region may not offer it, and the database that serves there is the restored one.\n  dynamic \"high_availability\" {\n    for_each = var.recovery ? [] : [1]\n    content {\n      mode                      = \"ZoneRedundant\"\n      standby_availability_zone = \"2\"\n    }\n  }\n",
+      "cloud": "azure",
+      "capability": "disaster-recovery"
+    },
+    {
+      "scope": "backend",
       "file": "k8s/base/service.yaml",
       "find": "      targetPort: {{backendPort}}",
       "replace": "      targetPort: {{backendPort}}\n---\n# The way in for the public Application Gateway (infra/terraform/edge.tf): an internal load\n# balancer with a fixed private address. It stays pending until Terraform's edge_certificate_name\n# is set, because the subnet does not exist before. In the cluster, use the api Service.\napiVersion: v1\nkind: Service\nmetadata:\n  name: api-edge\n  annotations:\n    service.beta.kubernetes.io/azure-load-balancer-internal: \"true\"\n    service.beta.kubernetes.io/azure-load-balancer-internal-subnet: edge-origin\n    service.beta.kubernetes.io/azure-load-balancer-ipv4: 10.10.19.10\nspec:\n  type: LoadBalancer\n  selector:\n    app.kubernetes.io/name: {{projectName}}\n    app.kubernetes.io/component: api\n  ports:\n    - name: http\n      port: 80\n      targetPort: {{backendPort}}",

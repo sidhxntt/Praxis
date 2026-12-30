@@ -13,11 +13,12 @@ import { sha256 } from "../lifecycle/fingerprints";
 import type { TreeFile } from "../lifecycle/tree";
 import type { Finding } from "../verify/types";
 import { ANSWERS_FILE, matchingOf, serializeAnswers } from "./answers";
-import { ADOPTION_FILE, Blocker, checkGit, detect, Detected, git } from "./detect";
+import { ADOPTION_FILE, Blocker, checkGit, detect, Detected, git, sameName } from "./detect";
 import { FoundationPlan, LaterFile, planFoundation } from "./foundation";
 import { apiPrefixFor, finishedSteps, handoverSteps, moveSteps, proposedExclude, referenceFolder, writeReference } from "./handover";
+import { LogicReport, logicSummary, logicText } from "./logic";
 import {
-  AdoptionState, assertNew, behaviourSteps, changedCommands, checkStage, Coverage, foundationSteps, newState, readState, serializeState, StageId, STAGES, startedWith,
+  AdoptionState, assertNew, behaviourSteps, changedCommands, checkStage, Coverage, foundationSteps, newState, readState, serializeState, StageId, STAGES, startedWith, unrecordedLogic,
 } from "./stages";
 
 /*
@@ -63,6 +64,8 @@ export interface AdoptReport {
   findings: Finding[];
   /** next, in stage 1: the answers the behaviour tests saw, by route. */
   coverage: Coverage[];
+  /** next, when stage 3 or 4 passes: the code that is not what it was, for a person to read. */
+  logic: LogicReport | null;
   /** What was read from the repository; null when its stack is refused. */
   detected: Detected | null;
   /** The configuration the project would get; null when its stack is refused. */
@@ -105,7 +108,7 @@ async function projectRoot(request: AdoptRequest, options: AdoptOptions): Promis
 }
 
 const emptyReport = (project: string): AdoptReport => ({
-  ok: false, action: "check", project, stage: null, blockers: [], findings: [], coverage: [], detected: null, config: null, changes: null, files: [], notes: [], steps: [],
+  ok: false, action: "check", project, stage: null, blockers: [], findings: [], coverage: [], logic: null, detected: null, config: null, changes: null, files: [], notes: [], steps: [],
 });
 
 /** Reads the repository and says whether it can be adopted. Writes nothing. */
@@ -117,7 +120,9 @@ async function assess(root: string, options: AdoptOptions, configFile?: string):
   if (existsSync(path.join(root, ADOPTION_FILE))) {
     blockers.push({ code: "adoption-started", file: ADOPTION_FILE, message: "An adoption has started here already.", fix: "Go on with it: praxiflow adopt --next. To start again, go back to the commit before it, or delete the branch." });
   }
-  blockers.push(...checkGit(root).blockers);
+  const at = checkGit(root);
+  blockers.push(...at.blockers);
+  notes.push(...at.notes);
   const config = configFile ? await givenConfig(configFile, detected) : (await prepareConfig({
     schemaVersion: 4,
     name: detected.name,
@@ -126,6 +131,8 @@ async function assess(root: string, options: AdoptOptions, configFile?: string):
     backend: { architecture: "server", stack: "express", auth: { provider: "none" } },
     packageManager: detected.packageManager,
   })).config;
+  const namesakes = sameName(root, config.name);
+  if (namesakes.length) notes.push(`The Praxis project in ${namesakes.join(", ")} is called ${config.name} too, and praxiflow verify names its containers after the project. Give this one another name with --config.`);
   const plan = await planFoundation(root, config, detected, { apiPrefix: apiPrefixFor(detected.routes) }, options.templatesRoot);
   report.ok = blockers.length === 0;
   report.config = asConfigV4(config);
@@ -171,20 +178,25 @@ async function next(root: string, options: AdoptOptions): Promise<AdoptReport> {
   if (!git(root, "merge-base", "--is-ancestor", state.startCommit, "HEAD").ok) {
     blockers.push({ code: "start-commit", file: ADOPTION_FILE, message: `The commit the adoption started from, ${state.startCommit.slice(0, 12)}, is not part of this branch's history.`, fix: "Switch to the branch the adoption is on. After a rebase or a squash merge, set startCommit to the last commit before the adoption." });
   }
+  if (detected && (state.folder ?? null) !== detected.folder) {
+    blockers.push({ code: "folder-moved", file: ADOPTION_FILE, message: `The adoption started in ${state.folder ? `${state.folder}/` : "the repository's root"} and the project is now in ${detected.folder ? `${detected.folder}/` : "the repository's root"}, so it cannot be compared with the commit it started from.`, fix: "Move it back, finish the adoption, then move it as a change of its own." });
+  }
   const report: AdoptReport = { ...emptyReport(root), action: "next", stage: state.stage, blockers, detected };
   if (blockers.length || !detected) return report;
 
   const config = validateConfig(state.config);
   const plan = await planFoundation(root, config, detected, state, options.templatesRoot);
   report.config = asConfigV4(config);
-  const { findings, coverage, behaviour, records, answers } = await checkStage(root, state, detected.packageManager, { progress: options.progress, plan, templatesRoot: options.templatesRoot });
+  const { findings, coverage, behaviour, records, answers, logic } = await checkStage(root, state, detected.packageManager, { progress: options.progress, plan, templatesRoot: options.templatesRoot });
   Object.assign(report, { findings, coverage });
   if (findings.length) {
     // The folder is in the system's temporary files, which may have been cleared.
-    if (state.stage === "move" && !existsSync(referenceFolder(root))) await writeReference(root, state, options.templatesRoot);
+    if ((state.stage === "move" || (state.stage === "handover" && state.folder)) && !existsSync(referenceFolder(root))) await writeReference(root, state, options.templatesRoot);
     if (state.stage === "move") report.notes = [`What Praxis writes for a new project, to copy from: ${referenceFolder(root)}`];
     return report;
   }
+
+  report.logic = logic ?? null;
 
   const writes = new Map<string, TreeFile | undefined>();
   let moved: AdoptionState | undefined;
@@ -202,16 +214,17 @@ async function next(root: string, options: AdoptOptions): Promise<AdoptReport> {
     }
     case "foundation":
       moved = { ...state, stage: "move", exclude: [...new Set([...state.exclude, ...proposedExclude(detected, plan.tree)])] };
-      report.steps = moveSteps(moved, await writeReference(root, moved, options.templatesRoot));
+      report.steps = moveSteps(moved, await writeReference(root, moved, options.templatesRoot), detected);
       break;
     case "move":
       moved = { ...state, stage: "handover" };
       assertNew(root, records.keys());
       for (const [file, contents] of records) writes.set(file, contents);
-      report.steps = handoverSteps(moved, await changedCommands(root, state));
+      if (moved.folder && !existsSync(referenceFolder(root))) await writeReference(root, moved, options.templatesRoot);
+      report.steps = handoverSteps(moved, await changedCommands(root, state), { reference: referenceFolder(root), detected, foundation: plan.tree }, logic);
       break;
     case "handover":
-      report.steps = finishedSteps();
+      report.steps = finishedSteps(await unrecordedLogic(root, logic!));
       writes.set(ANSWERS_FILE, undefined);
       await rm(referenceFolder(root), { recursive: true, force: true });
   }
@@ -247,12 +260,12 @@ export function formatAdopt(report: AdoptReport): string {
     );
   }
   if (blockers.length) {
-    lines.push(action === "next" ? `The adoption cannot go on yet (${plural(blockers.length, "reason")}):` : `This repository cannot be adopted as it is (${plural(blockers.length, "reason")}):`);
+    lines.push(action === "next" ? `The adoption cannot go on yet (${plural(blockers.length, "reason")}):` : `This ${detected?.folder ? "folder" : "repository"} cannot be adopted as it is (${plural(blockers.length, "reason")}):`);
     blockers.forEach((blocker, index) => {
       lines.push(`${index + 1}. ${blocker.file ? `${blocker.file}${blocker.line ? `:${blocker.line}` : ""}: ` : ""}${blocker.message}`, `   ${blocker.fix}`);
     });
   } else if (action === "check") {
-    lines.push("This repository can be adopted.");
+    lines.push(`This ${detected?.folder ? "folder" : "repository"} can be adopted.`);
   } else if (!report.ok) {
     lines.push(`${stage}: ${plural(findings.length, "problem")}`);
     for (const item of findings) {
@@ -262,6 +275,10 @@ export function formatAdopt(report: AdoptReport): string {
     lines.push(action === "start" ? "The adoption has started." : stage ? "The stage passed." : "The adoption is finished.", ...report.files.map((file) => `  ${stage || (file !== ADOPTION_FILE && file !== ANSWERS_FILE) ? "wrote" : "removed"} ${file}`));
   }
   if (report.coverage.length) lines.push("", "Answers the behaviour tests saw:", ...report.coverage.map((item) => `  ${item.method} ${item.path}: ${item.statuses.join(", ") || "none"}`));
+  if (report.logic) {
+    const { functions } = report.logic;
+    lines.push("", `The code beside the old code. ${logicSummary(report.logic)}${functions.length ? " Show the person this list:" : ""}`, ...logicText(report.logic));
+  }
   if (changes && report.ok && action === "check") {
     lines.push("", `Praxis would add ${plural(changes.files.length, "file")} that nothing runs yet:`, ...changes.files.map((file) => `  ${file}`));
     if (changes.dependencies.length) lines.push(`and to package.json: ${changes.dependencies.join(", ")}`);
@@ -278,6 +295,6 @@ export function formatAdopt(report: AdoptReport): string {
     });
   }
   if (action === "next" && !report.ok && report.stage && blockers.length === 0) lines.push("", `Nothing was changed: the checks ran in a copy. When the stage passes, adopt writes ${WRITES[report.stage]}.`);
-  else if (report.files.length === 0) lines.push("", action === "check" && report.ok ? "Nothing was written. Start with: praxiflow adopt" : "Nothing was written.");
+  else if (report.files.length === 0) lines.push("", action === "check" && report.ok ? `Nothing was written. Start with: praxiflow adopt${detected?.folder ? ` --project ${detected.folder}` : ""}` : "Nothing was written.");
   return lines.join("\n");
 }

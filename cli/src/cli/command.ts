@@ -133,7 +133,7 @@ export const ADOPT_FLAGS: Readonly<Record<string, { value?: string; description:
   "--check": { description: "Report whether the repository can be adopted and what would change; write nothing" },
   "--next": { description: "Check the current stage and, when it passes, go to the next" },
   "--config": { value: "file", description: "Start with this configuration instead of the proposed one" },
-  "--project": { value: "dir", description: "The repository's root folder (default: the current one)" },
+  "--project": { value: "dir", description: "The project's folder: the repository's root, or the backend's folder in it, such as server (default: the current one)" },
   "--json": { description: "One JSON document (praxiflow schema --output adopt)" },
 };
 

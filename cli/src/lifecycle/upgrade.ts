@@ -1,10 +1,11 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { checksPassedDatabase } from "../agentDocs/agentSetup";
 import { normalizeConfig } from "../config/normalize";
 import { configSchemaUrl, praxisVersion, toConfigRecord } from "../config/record";
 import { resolveModuleIds } from "../config/resolver";
 import { CURRENT_SCHEMA_VERSION, PraxisConfig } from "../config/schema";
-import { DECISION_FILE, DECISIONS_DIRECTORY, FIRST_DECISION_FILE } from "../foundation";
+import { ARCHITECTURE_RECORD_FILE, DECISION_FILE, DECISIONS_DIRECTORY, FIRST_DECISION_FILE } from "../foundation";
 import { generationDate, recordedDecisions } from "../generator/foundation";
 import { readProjectFile, swapIntoProject } from "./add";
 import { legacyServerLayout } from "./doctor";
@@ -206,10 +207,13 @@ export async function runUpgrade(options: UpgradeOptions = {}): Promise<UpgradeR
   }
   const recorded = prints.fingerprints.files;
 
+  // A check newer than the project only warns there (passedDatabaseSeverity).
+  const upgradedFrom = checksPassedDatabase(running) && !checksPassedDatabase(from ?? "1.0.0") ? from ?? "1.0.0" : undefined;
   const foundation = await composeFoundation(project.config, {
     templatesRoot,
     recordVersion: running,
     projectRoot: project.root,
+    upgradedFrom,
   });
   try {
     const rewrites = await loadFrameworkRewrites(project.config, templatesRoot, foundation.modules);
@@ -364,6 +368,9 @@ export async function runUpgrade(options: UpgradeOptions = {}): Promise<UpgradeR
 
     if (!dryRun) await swapIntoProject(project.root, results, "upgrade");
     const notes: string[] = [...infrastructureNotes];
+    if (upgradedFrom && results.get(ARCHITECTURE_RECORD_FILE)?.contents.includes('"upgradedFrom"')) {
+      notes.push(`doctor --architecture now also finds the database used outside its data-access file. This project gets a warning for it, not an error, because ${ARCHITECTURE_RECORD_FILE} says "upgradedFrom": "${upgradedFrom}". Remove that line when there are no warnings left, and it fails from then on.`);
+    }
     if (from === running) notes.push(`The project already records Praxis ${running}; upgrade brought the files Praxis owns in line with this build's templates.`);
     if (project.record.schemaVersion !== CURRENT_SCHEMA_VERSION) {
       notes.push(`${CONFIG_FILE} was in schema version ${String(project.record.schemaVersion)}; it is ${dryRun ? "to be " : ""}rewritten in schema version 4 with the same choices.`);

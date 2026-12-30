@@ -175,9 +175,9 @@ Every project records its choices in `praxis.config.json` (schema version 4):
 
 ```json
 {
-  "$schema": "https://unpkg.com/praxiflow@2.6.0/schema/praxis.config.schema.json",
+  "$schema": "https://unpkg.com/praxiflow@2.7.0/schema/praxis.config.schema.json",
   "schemaVersion": 4,
-  "praxisVersion": "2.6.0",
+  "praxisVersion": "2.7.0",
   "name": "shop",
   "shape": "fullstack",
   "backend": {
