@@ -112,7 +112,7 @@ A versioned `docs/template-context.json` maps each Standard module family, Pro s
 
 The map is a routing index, not a replacement for prose or source inspection. An agent loads the small canonical guide first, resolves the bounded bundle for the selected stack/capabilities, reads every required page, and then inspects the listed authoritative code.
 
-A deterministic repository command accepts either a generated `praxis.config.json` or explicit stack/capability arguments and prints the ordered context bundle as local paths, Wiki URLs, authoritative source roots, and verification commands. It supports human-readable output and JSON output so Claude Code, Codex, CI, and future agents all consume the same routing logic. It fails on unknown selections or incomplete bundles rather than silently returning partial context.
+A deterministic repository command, `node scripts/resolve-template-context.mjs`, accepts either `--config <praxis.config.json>` (a generated project's configuration) or one or more `--bundle <id>` (the bounded path when there is no generated project), never both, and prints the ordered context bundle as local paths, Wiki URLs, authoritative source roots, and verification commands. It supports human-readable output and JSON output (`--json`) so Claude Code, Codex, CI, and future agents all consume the same routing logic. It fails on unknown selections or incomplete bundles rather than silently returning partial context.
 
 The canonical bootstrap sequence is:
 
@@ -177,7 +177,7 @@ The redesign is complete when:
 - the Wiki renderer includes every intended page exactly once;
 - the Template Agent Guide defines the complete context-loading sequence;
 - Codex and Claude Code have concise, non-duplicated repository bootstrap instructions;
-- a deterministic context command resolves `praxis.config.json` and explicit template selections;
+- a deterministic context command resolves `--config <praxis.config.json>` and repeated `--bundle <id>`;
 - `template-context.json` covers all template families, Pro capabilities, and supported infrastructure targets;
 - CI rejects missing, stale, or broken context-map entries;
 - documentation tests and the repository check suite pass.
