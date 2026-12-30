@@ -25,9 +25,12 @@ const STAGE_TWO = /^src\/(?:config|platform|http)\/.+\.ts$|^openapi\/openapi\.ya
 const ROUTER = "src/http/router.ts";
 export const MIGRATION = /^prisma\/migrations\/\d+_(\w+)\/migration\.sql$/;
 
-export async function planFoundation(root: string, config: PraxisConfig, detected: Pick<ExpressDetected, "migrations">, shape: ApiShape, templatesRoot?: string): Promise<ExpressPlan> {
-  const tree = await composeServed(config, shape, undefined, templatesRoot);
-  const { files, later } = planFiles(root, tree, (file) => {
+export const planFoundation = async (root: string, config: PraxisConfig, detected: Pick<ExpressDetected, "migrations">, shape: ApiShape, templatesRoot?: string): Promise<ExpressPlan> =>
+  planExpress(root, await composeServed(config, shape, undefined, templatesRoot), detected);
+
+/** The same from a composed tree. `target`: the folder the files go to, when it is not the one with package.json and prisma/. */
+export function planExpress(root: string, tree: Tree, detected: Pick<ExpressDetected, "migrations">, target = root): ExpressPlan {
+  const { files, later } = planFiles(target, tree, (file) => {
     const migration = MIGRATION.exec(file);
     if (migration) {
       // After every migration the project has, whatever today's date is.

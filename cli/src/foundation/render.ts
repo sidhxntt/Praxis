@@ -24,6 +24,8 @@ import { ArchitectureLayer, ArchitectureRecord, backendKind, FolderNote } from "
 export interface RenderOptions {
   /** The project's name, for headings. */
   projectName?: string;
+  /** False when the project does without the design kit a frontend comes with (hasDesignKit). */
+  designKit?: boolean;
 }
 
 export const DECISIONS_DIRECTORY = "docs/decisions";
@@ -279,8 +281,8 @@ export function renderAgentsMd(record: ArchitectureRecord, options: RenderOption
     "## Folder notes",
     notes.length ? `Each of these folders has a ${code("README.md")} saying what belongs there:\n\n${bullets(notes)}` : "This project has no folder notes.",
     // foundation.design comes with every frontend (config/resolver.ts).
-    record.frontend !== null && designKitSection(record.frontend),
-    record.frontend !== null && templateChangeSection(record.praxisVersion, record.frontend),
+    record.frontend !== null && options.designKit !== false && designKitSection(record.frontend),
+    record.frontend !== null && options.designKit !== false && templateChangeSection(record.praxisVersion, record.frontend),
     "## Changing the architecture",
     bullets([
       `Change ${code(ARCHITECTURE_RECORD_FILE)} deliberately, then run ${code(`${praxis(record)} sync`)} to rewrite these files and the enforcement config.`,
@@ -350,13 +352,13 @@ export function renderArchitectureMd(record: ArchitectureRecord, options: Render
 // CLAUDE.md
 // ---------------------------------------------------------------------------
 
-export function renderClaudeMd(record: ArchitectureRecord): string {
+export function renderClaudeMd(record: ArchitectureRecord, options: RenderOptions = {}): string {
   return document([
     "Read @AGENTS.md before changing this project: it has the commands, the generators and the layer rules CI enforces. ARCHITECTURE.md explains the layout.",
     mentionsHowToWork(record.praxisVersion)
       ? `Follow "How to work here" in AGENTS.md by default: read docs/PRD.md if it exists, and run ${code(`${record.commands.verify} --fast`)} when a feature is done.`
       : `Before you finish, run ${code(record.commands.verify)} and fix every finding.`,
-    record.frontend !== null && designKitClaudeLines(record.frontend),
+    record.frontend !== null && options.designKit !== false && designKitClaudeLines(record.frontend),
   ]);
 }
 
@@ -549,7 +551,7 @@ export function renderFoundationDocs(record: ArchitectureRecord, options: Founda
   const files: Record<string, string> = {
     "AGENTS.md": renderAgentsMd(record, options),
     "ARCHITECTURE.md": renderArchitectureMd(record, options),
-    "CLAUDE.md": renderClaudeMd(record),
+    "CLAUDE.md": renderClaudeMd(record, options),
     [FIRST_DECISION_FILE]: renderDecisionRecord(record, { ...options, ...options.decision }),
     [DECISION_TEMPLATE_FILE]: renderDecisionTemplate(),
   };

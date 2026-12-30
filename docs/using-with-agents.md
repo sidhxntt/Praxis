@@ -39,7 +39,7 @@ Praxis has no command that swaps the template of an existing project. The agent 
 
 From 2.6.0, the `feature` tool, or `npx praxiflow feature <name> --json`, adds the SEO files (`seo`) or the design skills (`design`) and returns the steps left for the agent, or writes a backend capability as reference code to a separate folder for the agent to port. See [praxiflow feature](cli-commands.md#praxiflow-feature).
 
-The `adopt` tool, or `npx praxiflow adopt`, brings an existing Express backend, and from the version after 2.7.0 a Supabase one, onto the Praxis architecture in place. The agent does the work and Praxis checks each of four stages; the person confirms the list of routes, reads the list of code that is not what it was, and reviews the pull request. See [praxiflow adopt](cli-commands.md#praxiflow-adopt).
+The `adopt` tool, or `npx praxiflow adopt`, brings an existing Express backend, and from the version after 2.7.0 one together with its frontend or a Supabase one, onto the Praxis architecture in place. The agent does the work and Praxis checks each of four stages; the person confirms the list of routes, reads the list of code that is not what it was, and reviews the pull request. See [praxiflow adopt](cli-commands.md#praxiflow-adopt).
 
 ## In short
 

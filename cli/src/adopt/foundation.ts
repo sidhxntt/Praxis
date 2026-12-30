@@ -17,7 +17,7 @@ import type { FoundationPlan, LaterFile } from "./stack";
  * too early would change how some hosts build the project.
  */
 
-const RECORDS = /^praxis\.|^(?:AGENTS|ARCHITECTURE|CLAUDE)\.md$|(?:^|\/)README\.md$|^docs\/decisions\/|^\.github\/|^\.(?:mcp\.json$|cursor\/|agents\/|codex\/|checkov\.yaml$|gitleaks\.toml$|gitattributes$)/;
+const RECORDS = /^praxis\.|^(?:AGENTS|ARCHITECTURE|CLAUDE)\.md$|(?:^|\/)README\.md$|^docs\/decisions\/|^\.github\/|^\.(?:mcp\.json$|cursor\/|agents\/|codex\/|checkov\.yaml$|gitleaks\.toml$|gitattributes$)|^backend\/\.checkov\.yaml$/;
 /** Files that describe a finished adoption or change nothing in the code; stage 4 writes them. */
 export const isRecordFile = (file: string): boolean => RECORDS.test(file);
 

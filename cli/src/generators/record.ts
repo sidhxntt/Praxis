@@ -21,11 +21,11 @@ export async function recordFeature(changes: ChangeSet, project: GeneratorProjec
   const recordText = await changes.read(ARCHITECTURE_RECORD_FILE);
   if (recordText !== undefined) await changes.update(ARCHITECTURE_RECORD_FILE, serializeArchitectureRecord(after));
 
-  const options = { projectName: project.name };
+  const options = { projectName: project.name, designKit: project.designKit };
   const render = (record: ArchitectureRecord): Record<string, string> => ({
     "AGENTS.md": renderAgentsMd(record, options),
     "ARCHITECTURE.md": renderArchitectureMd(record, options),
-    "CLAUDE.md": renderClaudeMd(record),
+    "CLAUDE.md": renderClaudeMd(record, options),
     ...renderFolderNotes(record),
   });
   const old = render(before);

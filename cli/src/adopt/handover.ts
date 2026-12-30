@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { praxisVersion } from "../config/record";
 import { PraxisConfig, validateConfig } from "../config/schema";
-import { ARCHITECTURE_RECORD_FILE, DECISIONS_DIRECTORY } from "../foundation";
+import { ARCHITECTURE_RECORD_FILE, DECISIONS_DIRECTORY, FIRST_DECISION_FILE } from "../foundation";
 import { generationDate, recordedDecisions } from "../generator/foundation";
 import { FINGERPRINTS_FILE, fingerprintsDigest, fingerprintTree, serializeFingerprints, sha256 } from "../lifecycle/fingerprints";
 import { CONFIG_FILE } from "../lifecycle/project";
@@ -47,7 +47,7 @@ export async function writeReference(root: string, state: AdoptionState, templat
   const { reference } = await stackFor(state.config);
   const tree = await composeServed(configOf({ ...state, exclude: [] }), state, undefined, templatesRoot);
   await rm(target, { recursive: true, force: true });
-  const served = reference.adjust(tree, state);
+  const served = await reference.adjust(tree, state);
   await writeTree(target, state.folder ? new Map([...served].filter(([file]) => !file.startsWith(".github/"))) : served);
   if (state.folder) await writeTree(target, reference.repository(tree, state.folder, defaultBranch(root) ?? "main"));
   await reference.example(target);
@@ -71,7 +71,9 @@ export async function handOver(copy: string, state: AdoptionState, templatesRoot
   written.set(decision, text(decisionRecord(decision, state, stack.decision(state), commands, logic)));
   await writeTree(copy, written);
 
-  const tree = await composeServed(configOf(state), state, copy, templatesRoot);
+  const tree = new Map(await composeServed(configOf(state), state, copy, templatesRoot));
+  const first = tree.get(FIRST_DECISION_FILE);
+  if (first) tree.set(FIRST_DECISION_FILE, text(foundNotChosen(first.contents.toString("utf8"))));
   const excluded = createPathMatcher(state.exclude);
   for (const [file, contents] of tree) {
     if (file === ARCHITECTURE_RECORD_FILE || (isRecordFile(file) && !excluded(file) && !existsSync(path.join(copy, file)))) written.set(file, contents);
@@ -84,6 +86,12 @@ export async function handOver(copy: string, state: AdoptionState, templatesRoot
   await writeTree(copy, written);
   return written;
 }
+
+/** The first decision record, which gives the reasons for a new project: here nothing was chosen, and there may be a sign-in Praxis does not know. */
+const foundNotChosen = (record: string): string => record
+  .replace(", at generation", ", when the project was adopted")
+  .replace(/Chosen at generation \(/g, "What the project had when it was adopted (")
+  .replace(/^\| No authentication \|.*$/m, "| No Praxis module for signing in | A sign-in the project has is its own code, which Praxis does not know |");
 
 /** praxiflow verify on the copy. Everything it says must be dealt with, notes included: an adoption ends without exceptions. */
 export async function verifyCopy(copy: string, fast: boolean, progress: (text: string) => void): Promise<Finding[]> {

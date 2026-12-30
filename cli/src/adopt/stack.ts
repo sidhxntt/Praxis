@@ -224,8 +224,14 @@ export interface StackEntry<D extends Detected = Detected> {
 export interface AdoptStack<D extends Detected = Detected, S extends AdoptionState = AdoptionState, P extends FoundationPlan = FoundationPlan> {
   /* ------------------------------------------------------------ reading it */
 
-  /** The project itself is an application of this stack, whatever else is wrong with it. */
-  claims(project: Project): boolean;
+  /**
+   * The project itself is an application of this stack, whatever else is wrong
+   * with it. `asked`: a person named the stack, with --config or by starting its
+   * adoption, so what is a person's decision counts as decided.
+   */
+  claims(project: Project, asked?: boolean): boolean;
+  /** For a repository no stack claims by itself: what this one can do with it when asked, as a note. */
+  offer?(project: Project): string | undefined;
   /** Folders below it that hold one, for a command run at a repository's root. */
   folders(project: Project): string[];
   /** What is there, and why it cannot be adopted as it is. Called when `claims` says yes. */
@@ -283,7 +289,7 @@ export interface AdoptStack<D extends Detected = Detected, S extends AdoptionSta
   /** The folder with what Praxis writes for a new project, for the agent to copy from. */
   reference: {
     /** The template's files, changed where the old code does something differently. */
-    adjust(tree: Tree, state: S): Tree;
+    adjust(tree: Tree, state: S): Tree | Promise<Tree>;
     /** For a project in a folder: the CI files its repository's root needs. */
     repository(tree: Tree, folder: string, branch: string): Tree;
     /** Adds a generated module, as the example of how one is laid out. */

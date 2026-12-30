@@ -312,7 +312,7 @@ export function resolveCommand(project: VerifyProject, purpose: Purpose): Resolv
   const backend = project.backend;
   if (backend?.architecture === "server" && backend.stack === "django") return djangoDefault(project, purpose);
   if (backend?.architecture === "server" && backend.stack === "gin") return ginDefault(project, purpose);
-  return project.hasPackageJson ? nodeDefault(project, purpose) : undefined;
+  return project.hasPackageJson || project.backendScripts ? nodeDefault(project, purpose) : undefined;
 }
 
 /** The install command that reproduces the lockfile, for fixes. */

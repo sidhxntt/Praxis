@@ -1,24 +1,26 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type { PackageManager } from "../../../config/schema";
 import { generateEndpoint } from "../../../generators/endpoint";
 import { parsePrismaModels } from "../../../generators/prisma";
 import { loadGeneratorProject } from "../../../generators/project";
-import { generateResource } from "../../../generators/resource";
+import { generateResource, ResourceOptions } from "../../../generators/resource";
 import type { Tree } from "../../../lifecycle/tree";
 import { frozenInstall } from "../../../verify/commands";
 import type { Finding } from "../../../verify/types";
 import { compareFunctions } from "../../functions";
-import type { CodeUnit, LogicReport } from "../../logic";
+import type { CodeUnit, LogicFunction, LogicReport } from "../../logic";
 import { readTypescript } from "../../logicTypescript";
 import { git } from "../../repository";
+import { withoutComments } from "../../routes";
 import type { Sandbox } from "../../sandbox";
 import { ServerCommands, ServerState, startFindings } from "../../server";
 import { coveredFindings } from "../../steps";
 import { finding } from "../../stack";
 import type { ExpressPlan } from "./foundation";
 import { findRoutes } from "./routes";
+import { broughtAlong } from "./settings";
 
 /*
  * The checks of an Express adoption: what is read before anything runs, the
@@ -26,7 +28,7 @@ import { findRoutes } from "./routes";
  * generators.
  */
 
-async function foundationFindings(root: string, state: ServerState): Promise<Finding[]> {
+async function foundationFindings(root: string, state: ServerState, client: string): Promise<Finding[]> {
   const findings: Finding[] = [];
   const written = state.foundation ?? [];
   const { entry } = state.app;
@@ -39,7 +41,7 @@ async function foundationFindings(root: string, state: ServerState): Promise<Fin
   if (written.includes("src/platform/idempotency.ts")) {
     const schema = await readFile(path.join(root, "prisma/schema.prisma"), "utf8");
     if (!parsePrismaModels(schema).some((model) => model.table === "idempotency_keys")) findings.push(finding("schema", "The schema has no model for the idempotency_keys table the new migration creates.", "Add the IdempotencyKey model praxiflow adopt gave in this stage's steps.", "prisma/schema.prisma"));
-    if (!/output\s*=\s*"\.\.\/src\/generated\/prisma"/.test(schema)) findings.push(finding("schema", "No generator writes the Prisma client to src/generated/prisma, where src/platform/database.ts reads it.", "Add the generator block praxiflow adopt gave in this stage's steps, beside the one that is there.", "prisma/schema.prisma"));
+    if (!new RegExp(`output\\s*=\\s*"${client.replace(/\./g, "\\.")}"`).test(schema)) findings.push(finding("schema", "No generator writes the Prisma client to src/generated/prisma, where src/platform/database.ts reads it.", "Add the generator block praxiflow adopt gave in this stage's steps, beside the one that is there.", "prisma/schema.prisma"));
   }
   return findings;
 }
@@ -58,9 +60,10 @@ function movedFindings(root: string, state: ServerState, plan: ExpressPlan): Fin
   return [...findings, ...startFindings(state)];
 }
 
-export async function inspectExpress(root: string, state: ServerState, plan: ExpressPlan): Promise<Finding[]> {
+/** `client`: where the schema must write the Prisma client, from its folder. */
+export async function inspectExpress(root: string, state: ServerState, plan: ExpressPlan, client = "../src/generated/prisma"): Promise<Finding[]> {
   if (state.stage === "behaviour") return [];
-  return state.stage === "foundation" ? foundationFindings(root, state) : movedFindings(root, state, plan);
+  return state.stage === "foundation" ? foundationFindings(root, state, client) : movedFindings(root, state, plan);
 }
 
 /** Installs, generates and builds with the project's own scripts, and migrates with its own Prisma. */
@@ -84,9 +87,38 @@ export function expressCommands({ directory, databases }: Pick<Sandbox, "directo
 /** The application's own TypeScript: no tests, settings or generated clients. */
 const isApplicationCode = (file: string) => /\.[cm]?ts$/.test(file) && !/\.d\.[cm]?ts$|(^|\/)(tests?|__tests__|__mocks__|generated)\/|\.(test|spec|config)\./.test(file);
 
-/** Compares the code the adoption started from with the committed code now. `foundation` is what Praxis writes itself. */
-export const movedLogic = (root: string, state: Pick<ServerState, "startCommit" | "apiPrefix">, foundation: Tree): Promise<LogicReport> =>
-  compareFunctions(root, state.startCommit, foundation, { isCode: isApplicationCode, read: readTypescript, connect: (old, now, before) => nameRoutes(old, now, findRoutes(before).routes, state.apiPrefix) });
+/** Compares the code the adoption started from with the committed code now. `foundation` is what Praxis writes itself, `own` says which files are the backend's. */
+export async function movedLogic(root: string, state: Pick<ServerState, "startCommit" | "apiPrefix">, foundation: Tree, own: (file: string) => boolean = () => true): Promise<LogicReport> {
+  const isCode = (file: string) => isApplicationCode(file) && own(file);
+  let old: ReadonlyMap<string, string> = new Map();
+  const report = await compareFunctions(root, state.startCommit, foundation, {
+    isCode,
+    read: readTypescript,
+    connect: (then, now, before) => {
+      old = before;
+      nameRoutes(then, now, findRoutes(before).routes, state.apiPrefix);
+    },
+  });
+  const files = git(root, "ls-files", "-z").output.split("\0").filter(isCode);
+  const code = await Promise.all(files.map(async (file): Promise<[string, string]> => [file, await readFile(path.join(root, file), "utf8").catch(() => "")]));
+  return { ...report, functions: [...broughtAlong(old, new Map(code)), ...newMigrations(root, state.startCommit, own), ...report.functions] };
+}
+
+/** The one migration Praxis brings, whatever its date. */
+export const PRAXIS_MIGRATION = /^\d+_idempotency_keys$/;
+
+/** Migrations that came with the adoption and are not Praxis's. Others may have merged one meanwhile; the adoption itself needs none. */
+function newMigrations(root: string, startCommit: string, own: (file: string) => boolean): LogicFunction[] {
+  const folders = (files: string) => files.split("\0").filter(own).flatMap((file): Array<[string, string]> => {
+    const name = /(?:^|\/)prisma\/migrations\/([^/]+)\/migration\.sql$/.exec(file)?.[1];
+    return name ? [[name, file]] : [];
+  });
+  const old = new Map(folders(git(root, "ls-tree", "-r", "-z", "--name-only", startCommit).output));
+  return folders(git(root, "ls-files", "-z").output).filter(([name]) => !old.has(name) && !PRAXIS_MIGRATION.test(name)).map(([name, file]) => {
+    const place = { file, line: 1 };
+    return { name: "a migration of the project's own", before: null, after: place, differences: [{ kind: "query", before: null, after: name, ...place, elsewhere: null }] };
+  });
+}
 
 /** Gives the handler of a route the route's address, in the old code and in the new, where modules write their paths below the prefix. */
 function nameRoutes(old: readonly CodeUnit[], now: readonly CodeUnit[], routes: ReadonlyArray<{ method: string; path: string; source: string }>, prefix: string): void {
@@ -105,9 +137,22 @@ function nameRoutes(old: readonly CodeUnit[], now: readonly CodeUnit[], routes: 
 
 /* -------------------------------------------------------- the generators */
 
-/** The endpoint generator can add a route to every module the project had. */
+/** The modules that answer requests. One with only jobs, such as a daily cleanup, has no routes for the generators to add to. */
+async function modulesWithRoutes(copy: string): Promise<string[]> {
+  const project = await loadGeneratorProject(copy, "endpoint");
+  const answers = await Promise.all(project.features.map(async (feature) => {
+    const folder = path.join(project.backendDir, "src/modules", feature);
+    const files = (await readdir(folder, { recursive: true }).catch(() => [])).filter((file) => /\.[cm]?ts$/.test(file) && !/\.(?:test|spec)\./.test(file));
+    const texts = await Promise.all(files.map((file) => readFile(path.join(folder, file), "utf8").catch(() => "")));
+    // A folder with no code of its own is not one that does without routes.
+    return files.length === 0 || files.includes("routes.ts") || texts.some((text) => /\bRouter\b/.test(withoutComments(text)));
+  }));
+  return project.features.filter((_feature, index) => answers[index]);
+}
+
+/** The endpoint generator can add a route to every module that has routes. */
 export async function anchorFindings(copy: string): Promise<Finding[]> {
-  const { features } = await loadGeneratorProject(copy, "endpoint");
+  const features = await modulesWithRoutes(copy);
   if (features.length === 0) return [finding("no-module", "There is no feature module in src/modules.", "Move the application's features there, one folder each.", "src/modules")];
   const findings: Finding[] = [];
   for (const feature of features) {
@@ -121,12 +166,12 @@ export async function anchorFindings(copy: string): Promise<Finding[]> {
 }
 
 /** A new feature, and a new route on every old one. */
-export async function generateAll(copy: string): Promise<{ named: string; findings: Finding[] }> {
+export async function generateAll(copy: string, prisma?: ResourceOptions["prisma"]): Promise<{ named: string; findings: Finding[] }> {
   const named = "praxiflow add resource and add endpoint";
-  const { features } = await loadGeneratorProject(copy, "endpoint");
+  const features = await modulesWithRoutes(copy);
   try {
-    await generateResource("praxis_trials", { cwd: copy, fields: "title:string,price:int" });
-    // Every module: what one lacks, such as an import, shows only when its new code is compiled.
+    await generateResource("praxis_trials", { cwd: copy, fields: "title:string,price:int", ...(prisma ? { prisma } : {}) });
+    // Every one with routes: what one lacks, such as an import, shows only when its new code is compiled.
     for (const [index, feature] of features.entries()) await generateEndpoint(feature, "POST", `/praxis-adoption-trial-${index}/{id}`, { cwd: copy });
   } catch (error) {
     return { named, findings: [finding("generators", `A generator failed on the adopted project: ${(error as Error).message}`, "Correct what it names.")] };

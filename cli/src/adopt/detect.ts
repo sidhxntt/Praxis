@@ -15,8 +15,12 @@ export interface Found extends Detection {
   stack?: AdoptStack;
 }
 
-/** `started`: the stack an adoption is for. It alone is asked then, because the code changes while it goes on. */
-export async function detect(root: string, started?: AdoptStack): Promise<Found> {
+/**
+ * `started`: the stack an adoption is for. It alone is asked then, because the
+ * code changes while it goes on. `named`: the one a configuration describes,
+ * which is asked first.
+ */
+export async function detect(root: string, started?: AdoptStack, named?: AdoptStack): Promise<Found> {
   let project: Project;
   try {
     project = await readProject(root);
@@ -25,7 +29,8 @@ export async function detect(root: string, started?: AdoptStack): Promise<Found>
     return refused({ code: "package-json", file: "package.json", message: `package.json is not valid JSON: ${error.message}`, fix: "Correct it." });
   }
   const stacks = await Promise.all(STACKS.map(async (entry) => ({ name: entry.name, stack: await entry.load() })));
-  const stack = started ? (started.claims(project) ? started : undefined) : stacks.find((item) => item.stack.claims(project))?.stack;
+  const asked = [started, named].find((item) => item?.claims(project, true));
+  const stack = started ? asked : asked ?? stacks.find((item) => item.stack.claims(project))?.stack;
   if (stack) return { ...(await stack.detect(project)), stack };
 
   const dependencies = new Set(Object.keys(packageRanges(project.manifest)));
@@ -33,7 +38,7 @@ export async function detect(root: string, started?: AdoptStack): Promise<Found>
   if (other) return refused(refusal(OTHER_NODE[other], false));
   const seen = new Set<string>();
   const inside = stacks.map(({ name, stack: item }) => ({ name, folders: item.folders(project).filter((folder) => !seen.has(folder) && seen.add(folder)) })).filter((item) => item.folders.length > 0);
-  return refused(inside.length ? inFolders(project, inside) : otherStack(project, dependencies));
+  return { ...refused(inside.length ? inFolders(project, inside) : otherStack(project, dependencies)), notes: stacks.flatMap(({ stack: item }) => item.offer?.(project) ?? []) };
 }
 
 const refused = (blocker: Blocker): Found => ({ detected: null, notes: [], blockers: [blocker] });
