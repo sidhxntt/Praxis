@@ -36,6 +36,6 @@ try {
     : { bundles };
   process.stdout.write(formatResolvedContext(resolveContext(map, input), json ? "json" : "text"));
 } catch (error) {
-  console.error(`Unable to resolve Praxis template context: ${error.message}`);
+  console.error(`Unable to resolve Praxis template context: ${error.message.replace(/\s+/g, " ")}`);
   process.exit(1);
 }

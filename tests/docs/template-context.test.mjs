@@ -203,6 +203,33 @@ test("CLI refuses wrong options with one line and exit code 2", () => {
   }
 });
 
+test("CLI refuses an unknown bundle and an unreadable config with one line", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "praxis-context-refused-"));
+  const config = async (name, content) => {
+    await writeFile(path.join(directory, name), content);
+    return ["--config", path.join(directory, name)];
+  };
+  const gin = (capability) => JSON.stringify({
+    schemaVersion: 4, shape: "backend",
+    backend: { architecture: "server", stack: "gin", capabilities: { requested: [capability] } },
+  });
+  for (const [args, message] of [
+    [["--bundle", "nope"], /Unknown context bundle: nope/],
+    [["--bundle", "constructor"], /Unknown context bundle: constructor/],
+    [["--bundle", "__proto__"], /Unknown context bundle: __proto__/],
+    [await config("capability.json", gin("constructor")), /Unsupported capability: constructor/],
+    [await config("null.json", "null"), /the configuration must be a JSON object/],
+    [await config("broken.json", '{\n  "shape": backend\n}\n'), /is not valid JSON/],
+    [["--config", path.join(directory, "missing.json")], /no such file/],
+  ]) {
+    const result = spawnSync(process.execPath, ["scripts/resolve-template-context.mjs", ...args], { cwd: root, encoding: "utf8" });
+    assert.equal(result.status, 1, `${args.join(" ")}: ${result.stdout}`);
+    assert.equal(result.stdout, "", args.join(" "));
+    assert.match(result.stderr, message, args.join(" "));
+    assert.equal(result.stderr.trimEnd().split("\n").length, 1, result.stderr);
+  }
+});
+
 test("CLI resolves a config in both output modes", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "praxis-context-"));
   const configPath = path.join(directory, "praxis.config.json");
