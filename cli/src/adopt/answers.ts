@@ -2,9 +2,9 @@ import http from "node:http";
 import zlib from "node:zlib";
 import { z } from "zod";
 import type { Finding } from "../verify/types";
-import { ADOPTION_FILE } from "./detect";
 import { routeOf } from "./routes";
 import type { SeenRequest } from "./sandbox";
+import { Accepted, ADOPTION_FILE } from "./stack";
 
 /*
  * What the application answers, recorded by adopt itself: the tests an agent
@@ -13,8 +13,6 @@ import type { SeenRequest } from "./sandbox";
  * names and types, never a value, because the file is committed. The later
  * stages compare. What differed between the two runs is not compared.
  */
-
-export const ANSWERS_FILE = "praxis.adoption.answers.json";
 
 interface Shape {
   /** The media type: application/json. */
@@ -373,14 +371,6 @@ function comparePaths(before: AnswerRecord["paths"], now: Observation["paths"]):
 
 /* ------------------------------------------------- accepting and reporting */
 
-export const acceptedSchema = z.strictObject({
-  /** "GET /v1/groups/:groupId", several of them, or "*" for every route. */
-  route: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)]),
-  what: z.array(z.string().min(1)).min(1),
-  reason: z.string().trim().min(1),
-});
-export type Accepted = z.infer<typeof acceptedSchema>;
-
 const routesOf = ({ route }: Accepted) => [route].flat();
 const covers = (item: Accepted, change: Change) => (item.route === "*" || routesOf(item).includes(change.route)) && item.what.includes(change.what);
 const named = (item: Accepted) => (item.route === "*" ? "every route" : routesOf(item).join(", "));
@@ -388,8 +378,11 @@ const named = (item: Accepted) => (item.route === "*" ? "every route" : routesOf
 /** What the decision record says about an accepted change. */
 export const acceptedLine = (item: Accepted): string => `${item.route === "*" ? "Every route" : routesOf(item).map((route) => `\`${route}\``).join(", ")}: ${item.what.map((what) => `\`${what}\``).join(", ")}. ${item.reason}`;
 
+/** Says where this framework is told how to match paths, as the end of a sentence: ': "strict routing" in src/app.ts must be what it was'. */
+export type MatchingFix = (what: "trailing slash" | "letter case") => string;
+
 /** One finding for each set of routes that changed alike, without the changes the person accepted. */
-export function answerFindings(changes: readonly Change[], accepted: readonly Accepted[]): Finding[] {
+export function answerFindings(changes: readonly Change[], accepted: readonly Accepted[], matching: MatchingFix = () => ""): Finding[] {
   const rule = (change: Change) => (["trailing slash", "letter case"].includes(change.what) ? "adopt/path-matching" : "adopt/answer-changed");
   const byRoute = new Map<string, Change[]>();
   for (const change of changes) {
@@ -413,7 +406,7 @@ export function answerFindings(changes: readonly Change[], accepted: readonly Ac
       return {
         file: null, line: null, rule: "adopt/path-matching",
         message: `${slash ? "A trailing slash" : "The letter case of a path"} is treated differently on ${lists.length} path${lists.length === 1 ? "" : "s"}:\n${shown.join("\n")}${lists.length > 6 ? `\nand ${lists.length - 6} more` : ""}`,
-        fix: `Match paths as the old application did: ${slash ? "\"strict routing\" in src/app.ts, and { strict }" : "\"case sensitive routing\" in src/app.ts, and { caseSensitive }"} of every Router, must be what they were; Express's own default is off. ${accept}`,
+        fix: `Match paths as the old application did${matching(slash ? "trailing slash" : "letter case")}. ${accept}`,
       };
     }
     const where = [...new Set(lists.map(([change]) => `${change.route}${change.status ? ` (${change.status})` : ""}`))];

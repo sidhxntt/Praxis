@@ -1,3 +1,6 @@
+import { STACKS } from "../adopt/registry";
+import type { Schema, SchemaKit } from "../adopt/stack";
+
 /**
  * JSON Schemas of the --json output of create (and --dry-run), options,
  * propose, add <module>, doctor, diff and upgrade (spec 11.3), printed by
@@ -10,8 +13,6 @@
  * verify and the generators do): removing or renaming a field, or changing a
  * type, bumps it; adding a field does not.
  */
-
-type Schema = Record<string, unknown>;
 
 export const COMMAND_SCHEMA_OUTPUTS = ["create", "options", "propose", "add", "doctor", "diff", "upgrade", "templates", "feature", "adopt"] as const;
 export type CommandSchemaOutput = (typeof COMMAND_SCHEMA_OUTPUTS)[number];
@@ -500,6 +501,36 @@ function buildAdoptSchema(): Schema {
   const orNull = (schema: Schema): Schema => ({ oneOf: [{ type: "null" }, schema] });
   const nullable: Schema = { type: ["string", "null"] };
   const place = orNull(object({ file: text, line: { type: "integer" } }));
+  const kit: SchemaKit = {
+    object,
+    text,
+    nullable,
+    strings,
+    server: (versions, more = {}) => ({
+      description: "What was read from the repository; null when its stack is refused.",
+      ...object({
+        name: text,
+        folder: { ...nullable, description: "The project's folder in its repository; null at the repository's root." },
+        packageManager: text,
+        versions: object(Object.fromEntries(versions.map((name) => [name, text]))),
+        app: object({
+          entry: nullable,
+          build: nullable,
+          start: text,
+          test: nullable,
+          portVariable: { ...nullable, description: "The variable that sets the port; null when it is fixed in the code." },
+          port: { type: "integer" },
+          databaseVariables: strings,
+          postgresImage: nullable,
+        }),
+        environment: { ...strings, description: "Names of the environment variables the code and .env.example mention, never their values." },
+        migrations: strings,
+        deployment: { ...strings, description: "CI and hosting files that are there already. For a project in a folder, files outside it that name the folder too, each starting with ../" },
+        routes: { type: "array", description: "The routes found by reading the code.", items: object({ method: text, path: text, source: { type: "string", description: "file:line" } }) },
+        ...more,
+      }),
+    }),
+  };
   const report = object({
     ok: { type: "boolean", description: "False when something blocks the adoption or a check found a problem (exit code 1)." },
     action: { enum: ["check", "start", "next"] },
@@ -549,29 +580,7 @@ function buildAdoptSchema(): Schema {
         unread: { ...strings, description: "Files that could not be read, and are not compared." },
       }),
     }),
-    detected: orNull({
-      description: "What was read from the repository; null when its stack is refused.",
-      ...object({
-        name: text,
-        folder: { ...nullable, description: "The project's folder in its repository; null at the repository's root." },
-        packageManager: text,
-        versions: object({ express: text, prisma: text, typescript: text }),
-        app: object({
-          entry: nullable,
-          build: nullable,
-          start: text,
-          test: nullable,
-          portVariable: { ...nullable, description: "The variable that sets the port; null when it is fixed in the code." },
-          port: { type: "integer" },
-          databaseVariables: strings,
-          postgresImage: nullable,
-        }),
-        environment: { ...strings, description: "Names of the environment variables the code and .env.example mention, never their values." },
-        migrations: strings,
-        deployment: { ...strings, description: "CI and hosting files that are there already. For a project in a folder, files outside it that name the folder too, each starting with ../" },
-        routes: { type: "array", description: "The routes found by reading the code.", items: object({ method: text, path: text, source: { type: "string", description: "file:line" } }) },
-      }),
-    }),
+    detected: { oneOf: [{ type: "null" }, ...STACKS.map((entry) => entry.detected(kit))] },
     config: { type: ["object", "null"], description: "The praxis.config.json choices the project would get (praxiflow schema)." },
     changes: orNull(object({
       files: { ...strings, description: "Files stage 2 adds. None of them exists." },

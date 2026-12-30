@@ -83,7 +83,7 @@ export async function writeFoundation(staging: string, config: PraxisConfig, opt
   const { upgradedFrom = options.upgradedFrom, ...shape } = options.projectRoot ? await recordedApiShape(options.projectRoot) : {} as RecordedShape;
   const record = canonicalArchitectureRecord({
     ...composed,
-    ...(composed.architecture === "server" ? shape : {}),
+    ...(composed.architecture === "server" ? shape : shape.folder ? { folder: shape.folder } : {}),
     // Supabase has no check that reads it.
     ...(upgradedFrom && backendKind(composed) !== "supabase" ? { upgradedFrom } : {}),
   } as ArchitectureRecord);

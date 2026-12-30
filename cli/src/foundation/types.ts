@@ -94,6 +94,13 @@ export interface ArchitectureRecordBase {
   root: string;
   /** Folder of the frontend relative to the project root, or null when there is none. */
   frontend: string | null;
+  /**
+   * The project's folder in its repository ("server", "apps/api"), when it is
+   * not the repository's root. The agent files name it, because commands run
+   * there; every other path in the record is relative to it. Adoption or a
+   * person writes it, never create.
+   */
+  folder?: string;
   layers: ArchitectureLayer[];
   moduleRules: ModuleRules;
   /** The contracts code must match, by kind (`openapi`, `database`, `migrations`, …). */
@@ -133,7 +140,7 @@ export const DEFAULT_API_PREFIX = "/api/v1";
 export interface ServerArchitectureRecord extends ArchitectureRecordBase {
   architecture: "server";
   stack: ServerStack;
-  // The next three describe what Praxis did not lay out. Adoption or a person
+  // The next two describe what Praxis did not lay out. Adoption or a person
   // writes them, never create: a generated project follows every default.
   /**
    * The path every feature route is under, as src/app.ts (or the stack's
@@ -143,12 +150,6 @@ export interface ServerArchitectureRecord extends ArchitectureRecordBase {
    */
   apiPrefix?: string;
   runtime?: RuntimeInfo;
-  /**
-   * The project's folder in its repository ("server", "apps/api"), when it is
-   * not the repository's root. The agent files name it, because commands run
-   * there; every other path in the record is relative to it.
-   */
-  folder?: string;
 }
 
 /** What a record says that the configuration does not: how a project Praxis did not lay out is shaped, and what it was upgraded from. */

@@ -1,5 +1,6 @@
 import { PRO_CAPABILITY_IMPLICATIONS, proCapabilities, ProCapability } from "../config/pro";
 import { featureDescription, FEATURES } from "./catalog";
+import { adoptable, adoptionNeeds } from "../adopt/registry";
 import { ADOPT_FLAGS, FEATURE_FLAGS, OPTIONS, TEMPLATES_FLAGS } from "./command";
 import { praxisVersion } from "../config/record";
 import { wrapWords } from "./text";
@@ -94,7 +95,7 @@ ${table([
     ["praxiflow propose \"<description>\"", "A configuration for a description"],
     ["praxiflow templates [--out <dir>]", "Pick a template in the browser"],
     ["praxiflow feature <name>", "One feature for any project (SEO, …)"],
-    ["praxiflow adopt", "Bring an existing Express backend onto it"],
+    ["praxiflow adopt", `Bring an existing ${adoptable("or")} backend onto it`],
     ["praxiflow schema", "JSON Schema of praxis.config.json"],
     ["praxiflow schema --output verify", "JSON Schema of verify --json"],
     ["praxiflow schema --output <command>", "… of any command's --json output"],
@@ -256,7 +257,7 @@ const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" 
       "praxiflow adopt --next                           # check this stage, go to the next",
     ],
     usage: "praxiflow adopt [--check | --next] [--config <file>] [--project <dir>] [--json]",
-    summary: "Bring an existing Express backend onto the Praxis architecture, in place. --check reports whether it can be adopted, why not, and what would change. Without it the adoption starts, and each --next checks a stage and gives the next steps: tests that record what the API does today, the files Praxis adds, the move of your code into its layers, and the hand-over, after which this is a Praxis project. Your agent does the work; the checks run in a temporary copy, without your .env files, against a PostgreSQL started in Docker. Praxis never changes your code or commits. It needs TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a migration history, one application, a clean Git tree and a branch of its own. It exits 1 when something blocks the adoption or a check fails. Other stacks are not available yet.",
+    summary: `Bring an existing ${adoptable("or")} backend onto the Praxis architecture, in place. --check reports whether it can be adopted, why not, and what would change. Without it the adoption starts, and each --next checks a stage and gives the next steps: tests that record what the API does today, the files Praxis adds, the move of your code into its layers, and the hand-over, after which this is a Praxis project. Your agent does the work; the checks run in a temporary copy, without your .env files, against a PostgreSQL started in Docker. Praxis never changes your code or commits. It needs ${adoptionNeeds("one application, a clean Git tree and a branch of its own")}. It exits 1 when something blocks the adoption or a check fails. Other stacks are not available yet.`,
     options: Object.entries(ADOPT_FLAGS).map(([flag, option]) => [option.value ? `${flag} <${option.value}>` : flag, option.description]),
   },
 };

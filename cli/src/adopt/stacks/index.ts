@@ -1,0 +1,18 @@
+/*
+ * The stacks praxiflow adopt can bring onto the architecture: one line each,
+ * under its own heading, so that branches which add one do not touch the same
+ * lines. registry.ts reads this list; nothing else is to be exported here.
+ */
+
+// Express, a backend on its own
+export { express } from "./express/entry";
+
+// Express with a frontend: ./express-web
+
+// Django: ./django
+
+// Gin: ./gin
+
+// Convex: ./convex
+
+// Supabase: ./supabase
