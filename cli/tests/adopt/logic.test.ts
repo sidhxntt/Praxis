@@ -231,6 +231,35 @@ describe("the comparison", () => {
     expect(edited("src/orders/money.ts", "      export function retired() {}\n", "")).toEqual(["retired: gone function: retired"]);
   });
 
+  it("follows code into a new helper that has the name of an old function in another folder", () => {
+    const post = 'export function loadConfig(get) {\n  if (get("POST_ON") !== "yes") return null;\n  return { url: get("POST_URL"), size: 10 };\n}\n';
+    const checks = '  const key = env.get("CALL_KEY");\n  if (!key) return';
+    const work = Array.from({ length: 8 }, (_, index) => `  if (body.part${index} > ${index + 40}) return reply(${400 + index}, "part ${index} is too long");\n`).join("");
+    const old = { "src/post/index.ts": post, "src/call/index.ts": `export async function call(req) {\n${checks} reply(500, "not set");\n  const body = await req.json();\n${work}  return send(key, body, 3);\n}\n` };
+    const now = (helper: string) => ({
+      "src/post/index.ts": post,
+      "src/call/index.ts": `function loadConfig(env) {\n${helper} null;\n  return { key };\n}\nexport const deps = { config: () => loadConfig(env) };\n`,
+      "src/call/handler.ts": `export async function call(req, deps) {\n  const config = deps.config();\n  if (!config) return reply(500, "not set");\n  const body = await req.json();\n${work}  return send(config.key, body, 3);\n}\n`,
+    });
+    expect(compare(old, now(checks)).filter((line) => line.includes("gone"))).toEqual([]);
+    expect(compare(old, now(checks.replace("!key", "key.length < 9")))).toEqual(["call: new condition: key.length < 9"]);
+  });
+
+  it("does not take a condition that was turned round for another one that is new", () => {
+    const old = { "src/a.ts": "export async function a(req) {\n  const url = read('URL');\n  if (!url) return reply(500);\n  const list = await find(url);\n  if (!list?.length) return reply(404);\n  if (list.length > 9) return reply(413);\n  return send(list);\n}\n" };
+    const now = (from = "", to = "") => compare(old, { "src/b.ts": "export async function a(req, deps) {\n  const config = deps.config();\n  if (!config) return reply(500);\n  const list = await find(config.url);\n  if (!list?.length) return reply(404);\n  if (list.length > 9) return reply(413);\n  return send(list);\n}\n".replace(from, to), "src/c.ts": "export const deps = { config: () => {\n  const url = read('URL');\n  if (!url) return null;\n  return { url };\n} };\n" });
+    expect(now().filter((line) => line.includes("list"))).toEqual([]);
+    expect(now("!list?.length", "list?.length").join("\n")).toContain("changed condition: !list?.length -> list?.length");
+    expect(now("list.length > 9", "list.length >= 9").join("\n")).toContain("changed condition: list.length > 9 -> list.length >= 9");
+  });
+
+  it("names one of several calls that change a value, when it is gone", () => {
+    const old = { "src/a.ts": "export async function a(req) {\n  const { mail, name } = await req.json();\n  const address = String(mail).trim().toLowerCase();\n  if (name.trim().length < 3) return reply(400, 'name');\n  if (!address.includes('@')) return reply(400, 'mail');\n  return save(address, name.trim());\n}\n" };
+    const moved = old["src/a.ts"].replace("  if (name", "  // Checked first.\n  if (name").replace("function a(req)", "function a(request)").replace("req.json", "request.json");
+    expect(compare(old, { "src/b.ts": moved })).toEqual([]);
+    expect(compare(old, { "src/b.ts": moved.replace("String(mail).trim()", "String(mail)") })).toEqual(["a: gone call: trim()"]);
+  });
+
   it("names two effects that changed places", () => {
     const swapped = after["src/orders/service.ts"].replace("          await charge(row);\n", "").replace("is closed`);\n", "is closed`);\n          await charge(row);\n");
     expect(compare(before, { ...after, "src/orders/service.ts": swapped })).toEqual(["closeOrder: changed order: charge() before notify() -> notify() before charge()"]);
@@ -294,6 +323,8 @@ describe("the comparison", () => {
     expect(text).toContain("gone text: \"post… (");
     expect(text).toContain("new condition: k === 'sk98… (21 characters)'");
     expect(text).not.toMatch(/hunter2|abcdef/);
+    // The name of a variable is none, though it has a digit.
+    expect(compare({ "src/a.ts": 'export const name = () => read("SMS4YOU_SENDER_NUMBER", "AB12CD34EF56GH78_9");\n' }, { "src/b.ts": "export const name = () => read(key);\n" })).toEqual(['name: gone text: "SMS4YOU_SENDER_NUMBER"', 'name: gone text: "AB12… (18 characters)"']);
   });
 
   it("writes code with backticks the way a formatter leaves it", async () => {

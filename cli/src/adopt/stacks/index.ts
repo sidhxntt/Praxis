@@ -15,4 +15,5 @@ export { express } from "./express/entry";
 
 // Convex: ./convex
 
-// Supabase: ./supabase
+// Supabase, a backend on its own
+export { supabase } from "./supabase/entry";

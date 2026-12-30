@@ -21,7 +21,8 @@ import {
   stackDescriptor,
 } from "../foundation";
 import { apiShapeOf, canonicalArchitectureRecord, FEATURE_NAME } from "../foundation/record";
-import { backendKind, RecordedShape } from "../foundation/types";
+import { AdoptedInfo, backendKind, RecordedShape } from "../foundation/types";
+import { createPathMatcher } from "../lifecycle/tree";
 
 /**
  * foundation.core (spec 10.1, 10.5, 10.6): the architecture record and every
@@ -77,13 +78,14 @@ export function composesFoundation(modules: readonly string[]): boolean {
 
 export async function writeFoundation(staging: string, config: PraxisConfig, options: FoundationOptions): Promise<ArchitectureRecord> {
   const v4 = asConfigV4(config);
-  const features = [...(options.features ?? []), ...(options.projectRoot ? await projectFeatures(options.projectRoot, v4) : [])];
-  const composed = await foundationRecord(staging, v4, options.praxisVersion, features);
   // What an existing project serves where, and what it was upgraded from, is its own: kept, as its features are.
-  const { upgradedFrom = options.upgradedFrom, ...shape } = options.projectRoot ? await recordedApiShape(options.projectRoot) : {} as RecordedShape;
+  const { upgradedFrom = options.upgradedFrom, adopted, ...shape } = options.projectRoot ? await recordedApiShape(options.projectRoot) : {} as RecordedShape;
+  const features = [...(options.features ?? []), ...(options.projectRoot ? await projectFeatures(options.projectRoot, v4, adopted) : [])];
+  const composed = await foundationRecord(staging, v4, options.praxisVersion, features, adopted);
   const record = canonicalArchitectureRecord({
     ...composed,
     ...(composed.architecture === "server" ? shape : shape.folder ? { folder: shape.folder } : {}),
+    ...(adopted && backendKind(composed) === "supabase" ? { adopted } : {}),
     // Supabase has no check that reads it.
     ...(upgradedFrom && backendKind(composed) !== "supabase" ? { upgradedFrom } : {}),
   } as ArchitectureRecord);
@@ -127,6 +129,7 @@ async function foundationRecord(
   v4: PraxisConfigV4,
   praxisVersion: string,
   recorded: readonly string[],
+  adopted?: AdoptedInfo,
 ): Promise<ArchitectureRecord> {
   const backend = v4.backend;
   const packageManager = v4.packageManager ?? "npm";
@@ -144,10 +147,13 @@ async function foundationRecord(
     });
   }
   if (backend?.architecture === "serverless") {
+    const leftOut = createPathMatcher(v4.exclude ?? []);
     return buildArchitectureRecord({
       platform: backend.platform,
       capabilities: backend.capabilities.resolved,
-      features: [...new Set([...(await serverlessFeatures(staging, backend.platform)), ...recorded])],
+      // A function the project does without (exclude in praxis.config.json) is none of its features.
+      features: [...new Set([...(await serverlessFeatures(staging, backend.platform)).filter((name) => !leftOut(`${stackDescriptor(backend.platform).moduleRules.root}/${name}/index.ts`)), ...recorded])],
+      adopted,
       praxisVersion,
       packageManager,
       root: "",
@@ -177,14 +183,14 @@ async function serverlessFeatures(staging: string, platform: ServerlessBackend["
  * project's backend folder (backend/ for a full-stack Express project, the
  * root otherwise); none for a stack without a foundation record.
  */
-async function projectFeatures(projectRoot: string, v4: PraxisConfigV4): Promise<string[]> {
+async function projectFeatures(projectRoot: string, v4: PraxisConfigV4, adopted?: AdoptedInfo): Promise<string[]> {
   const backend = v4.backend;
   if (backend?.architecture === "server") {
     const root = v4.shape === "fullstack" ? "backend" : "";
     return (await discoverFeatures(path.join(projectRoot, root), stackDescriptor(backend.stack).moduleRules)).features;
   }
   if (backend?.architecture === "serverless") {
-    return (await discoverFeatures(projectRoot, stackDescriptor(backend.platform).moduleRules)).features;
+    return (await discoverFeatures(projectRoot, stackDescriptor(backend.platform).moduleRules, adopted)).features;
   }
   return [];
 }
@@ -215,11 +221,13 @@ export interface DiscoveredFeatures {
  * The feature folders of a backend: the folders directly under
  * `rules.root` (relative to `backendDirectory`), minus `rules.exclude`,
  * sorted. Folders whose names cannot be feature names (dot folders,
- * capitals, hyphens) are listed apart.
+ * capitals, hyphens) are listed apart, unless the project had them when it was
+ * adopted: an Edge Function's folder is its address.
  */
 export async function discoverFeatures(
   backendDirectory: string,
   rules: { root: string; exclude: readonly string[] },
+  adopted?: AdoptedInfo,
 ): Promise<DiscoveredFeatures> {
   let entries;
   try {
@@ -233,7 +241,7 @@ export async function discoverFeatures(
   const ignored: string[] = [];
   for (const entry of entries) {
     if (!entry.isDirectory() || rules.exclude.includes(entry.name)) continue;
-    if (FEATURE_FOLDER_NAME.test(entry.name)) features.push(entry.name);
+    if (FEATURE_FOLDER_NAME.test(entry.name) || (adopted && entry.name in adopted.functions)) features.push(entry.name);
     else if (!entry.name.startsWith(".") && !entry.name.startsWith("_")) ignored.push(entry.name);
   }
   return { features: features.sort(), ignored: ignored.sort() };
@@ -291,10 +299,11 @@ export async function recordedFeatures(projectRoot: string): Promise<string[] | 
   }
   const features = (record as { features?: unknown } | null)?.features;
   if (!Array.isArray(features)) return undefined;
-  return features.filter((feature): feature is string => typeof feature === "string" && FEATURE_NAME.test(feature));
+  const { adopted } = apiShapeOf(record);
+  return features.filter((feature): feature is string => typeof feature === "string" && (FEATURE_NAME.test(feature) || (adopted !== undefined && feature in adopted.functions)));
 }
 
-/** The apiPrefix, runtime, folder and upgradedFrom of a project's praxis.architecture.json, when it has them. */
+/** The apiPrefix, runtime, folder, adopted and upgradedFrom of a project's praxis.architecture.json, when it has them. */
 export async function recordedApiShape(projectRoot: string): Promise<RecordedShape> {
   try {
     return apiShapeOf(JSON.parse(await readFile(path.join(projectRoot, ARCHITECTURE_RECORD_FILE), "utf8")));

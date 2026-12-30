@@ -2,6 +2,23 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## Unreleased
+
+### Added
+
+- **`praxiflow adopt` brings an existing Supabase backend onto the Praxis architecture, in place.** It starts a Supabase of its own from a copy of the project, records what the Edge Functions answer and the whole database (every table, column, constraint, index, policy, grant, function, trigger, bucket, publication and extension), and compares both in every later stage. Migrations, access rules, `verify_jwt` and the functions' addresses stay exactly as they are; what looks unsafe is reported to you, never changed. A project in a folder of a larger repository works too: `--project backend`.
+- `praxis.architecture.json` has an optional field `adopted` for such a project: its last old migration and its old functions. `doctor --architecture` reports what it says about those as notes, one for all old migrations without a header, and holds later migrations and functions to the rules.
+
+### Changed
+
+- `praxiflow verify`, `adopt` and the generators start a local Supabase once more when a container was not healthy in time; `verify` and `adopt` then say that the computer may be busy.
+- `doctor` no longer asks for a script of `package.json` that only runs files listed under `exclude`, and no longer reads a file in `supabase/migrations` that the Supabase CLI skips.
+- The list of code to read that `adopt` gives names conditions that were turned round and one lost `trim()` among several, follows code into a new helper that has the name of an old function, and shows the names of environment variables in full.
+
+### Fixed
+
+- `praxiflow verify` on Supabase uses free ports also when `supabase/config.toml` leaves them out, gives every CLI command the values that file reads with `env(...)`, gives an Auth hook the port of its own copy and a secret in the right form, and names files correctly when the temporary folder is a link.
+
 ## 2.7.0 — 2026-12-30
 
 ### Added

@@ -1341,8 +1341,11 @@ async function checkPackages(
       });
     }
     const scripts = (packageJson.scripts ?? {}) as Record<string, unknown>;
-    for (const name of Object.keys(item.contribution.scripts ?? {})) {
+    for (const [name, script] of Object.entries(item.contribution.scripts ?? {})) {
       if (name in scripts) continue;
+      // It only runs a file the project does without.
+      const runs = String(script).match(/\bscripts\/[\w./-]+/g) ?? [];
+      if (runs.length && runs.every((file) => ignored(file))) continue;
       findings.push({
         severity: "warning",
         code: "script-missing",
