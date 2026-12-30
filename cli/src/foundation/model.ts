@@ -91,12 +91,23 @@ export function importersOf(record: ArchitectureRecord, targetId: string): Array
   return result;
 }
 
+/** What Praxis says about migrations, for a Gin project that kept its own tool: the file names, and who applies them. */
+export function withMigrationTool(text: string, record: ArchitectureRecord): string {
+  const { name: tool, atStart } = (record.architecture === "server" && record.migrationTool) || {};
+  if (!tool) return text;
+  const own = text
+    .replace("cmd/migrate applies it, never the API", `cmd/migrate applies it with ${tool}${atStart ? ", and the API does as it starts" : ""}`)
+    .replace("then exits (never at API start)", `then exits${atStart ? "; the API applies them as it starts too" : ""}`);
+  return tool === "goose" ? own.replace("golang-migrate file names", "goose's file format").replace("<version>_<name>.up.sql and .down.sql", "<version>_<name>.sql, with -- +goose Up and -- +goose Down in it") : own;
+}
+
 /** Praxis's prose for a layer of this stack, when the layer is one Praxis declared. */
 export function layerKnowledge(record: ArchitectureRecord, layerId: string): LayerDescriptor | undefined {
   const layer = STACK_DESCRIPTORS[backendKind(record)].layers.find((item) => item.id === layerId);
   const prefix = apiPrefixOf(record.architecture === "server" ? record : undefined);
-  if (!layer || prefix === DEFAULT_API_PREFIX) return layer;
-  return { ...layer, belongs: layer.belongs.map((line) => withApiPrefix(line, prefix)) };
+  const tool = record.architecture === "server" && record.migrationTool;
+  if (!layer || (prefix === DEFAULT_API_PREFIX && !tool)) return layer;
+  return { ...layer, belongs: layer.belongs.map((line) => withMigrationTool(withApiPrefix(line, prefix), record)) };
 }
 
 export function generatorDescriptor(record: ArchitectureRecord, id: GeneratorId): GeneratorDescriptor | undefined {

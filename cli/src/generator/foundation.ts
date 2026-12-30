@@ -22,6 +22,7 @@ import {
   stackDescriptor,
 } from "../foundation";
 import { withAdoptedFunctions } from "../foundation/adopted";
+import { withMigrationTool } from "../foundation/model";
 import { adoptedOn, apiShapeOf, canonicalArchitectureRecord, FEATURE_NAME } from "../foundation/record";
 import { AdoptedOn, AdoptedSupabase, backendKind, RecordedShape } from "../foundation/types";
 import { createPathMatcher } from "../lifecycle/tree";
@@ -94,6 +95,7 @@ export async function writeFoundation(staging: string, config: PraxisConfig, opt
     // Supabase has no check that reads it.
     ...(upgradedFrom && backendKind(composed) !== "supabase" ? { upgradedFrom } : {}),
   } as ArchitectureRecord);
+  if (record.architecture === "server" && record.migrationTool) record.layers = record.layers.map((layer) => ({ ...layer, description: withMigrationTool(layer.description, record) }));
   const backend = v4.backend!;
   const files: Record<string, string> = {
     [ARCHITECTURE_RECORD_FILE]: serializeArchitectureRecord(record),

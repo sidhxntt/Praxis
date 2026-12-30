@@ -16,6 +16,7 @@ import {
   layerDocAnchor,
   layerKnowledge,
   projectPath,
+  withMigrationTool,
 } from "./model";
 import { ARCHITECTURE_RECORD_FILE } from "./record";
 import { SERVERLESS_LAYOUT_STATEMENT, STACK_DESCRIPTORS } from "./stacks";
@@ -191,9 +192,13 @@ export function moduleRuleLines(record: ArchitectureRecord): string[] {
   return moduleRules(record).all;
 }
 
+/** The stack's own rules, in this project's words. */
+const ruleLines = (record: ArchitectureRecord): string[] => STACK_DESCRIPTORS[backendKind(record)].rules.map((rule) => withMigrationTool(rule, record));
+
 /** The stack's own rules, as the ones a check enforces and the ones that are guidance. */
 function stackRules(record: ArchitectureRecord): { checked: string[]; guidance: string[] } {
-  const { rules, checkedRules } = STACK_DESCRIPTORS[backendKind(record)];
+  const { checkedRules } = STACK_DESCRIPTORS[backendKind(record)];
+  const rules = ruleLines(record);
   return {
     checked: rules.filter((_, index) => checkedRules.includes(index)),
     guidance: [
@@ -271,7 +276,7 @@ export function renderAgentsMd(record: ArchitectureRecord, options: RenderOption
     "## Rules",
     ...(checksPassedDatabase(record.praxisVersion)
       ? [CHECKED, bullets([...moduleRules(record).checked, ...stackRules(record).checked]), GUIDANCE, bullets([...moduleRules(record).guidance, ...stackRules(record).guidance])]
-      : [bullets([...moduleRuleLines(record), ...descriptor.rules])]),
+      : [bullets([...moduleRuleLines(record), ...ruleLines(record)])]),
     "## Contracts",
     contractsTable(record),
     "## Praxis anchors",
@@ -321,7 +326,7 @@ export function renderArchitectureMd(record: ArchitectureRecord, options: Render
     title("Architecture", options),
     intro,
     "## Layout",
-    [backendFolderNote(record), fence("text", descriptor.tree)].filter(Boolean).join("\n\n"),
+    [backendFolderNote(record), fence("text", descriptor.tree.map((line) => withMigrationTool(line, record)))].filter(Boolean).join("\n\n"),
     serverless && "## The platform model",
     serverless && SERVERLESS_MODEL[kind as "convex" | "supabase"].map((rule, index) => `${index + 1}. ${rule}`).join("\n"),
     "## Layers",
@@ -334,7 +339,7 @@ export function renderArchitectureMd(record: ArchitectureRecord, options: Render
     "## Stack conventions",
     ...(checksPassedDatabase(record.praxisVersion)
       ? [stackRules(record).checked.length > 0 && CHECKED, stackRules(record).checked.length > 0 && bullets(stackRules(record).checked), GUIDANCE, bullets(stackRules(record).guidance)]
-      : [bullets(descriptor.rules)]),
+      : [bullets(ruleLines(record))]),
     "## Contracts",
     contractsTable(record),
     "## Anchors",

@@ -56,7 +56,7 @@ They hold for every stack. (C): a check stops the stage. (R): the report shows i
 
 1. Moving and splitting files is fine; changing business logic is not: conditions, calculations, queries, messages, access policies, grants, database functions, Supabase's `verify_jwt`. Functions: (R), `compare`. What a stack can compare exactly, such as the policies and grants of a database, is (C) in `run` or `inspect`.
 2. A suspected bug or an unsafe policy is reported to the person, never fixed (G; first step of stage 3, `ruleStep`). Access rules and migrations the project had before the adoption are accepted as they were: Praxis's checks report them as notes, never as errors, and hold only what is new or changed to its rules. No step ever asks for the edit.
-3. The same URLs or function paths, fields, types and headers (C, `proveBehaviour`). A change the person wants goes under `accepted` with a reason, and into the decision record (C, `accepted-undecided`).
+3. The same URLs or function paths, fields, types and headers (C, `proveBehaviour`). It sees a header that is gone, not a new one, so a stack's reference must not add any. A change the person wants goes under `accepted` with a reason, and into the decision record (C, `accepted-undecided`).
 4. A behaviour test does not change once it passed on the old code (C, `behaviour-changed`).
 5. An old migration never changes; new ones come after the last (C, `frozen`).
 6. The same start command, port and variables (C, `start-changed`; every other script that changed is listed, R).
@@ -133,6 +133,12 @@ Built 2026-12-30, in `stacks/express-web/`. What it decided, with the reasons:
 - **`run`:** `withServer(job, image, use, { query: "?sslmode=disable" })` for drivers that ask for TLS by default, then `runServer` with `go build`, `go test` and the project's migration tool as `ProjectStep`s. `formatter` is `null`: `gofmt` does not touch `.mjs`.
 - **`compare`:** a reader for Go. `CodeUnit.imports` are resolved as relative paths, so turn `module/internal/users` into the path from the file.
 - **Awkward:** the template's code imports `example.com/<name>/internal/…`; what `plan` and `reference.adjust` give must have the project's module path, and `doctor` then sees those files as edited. Praxis's migrator keeps its own `schema_versions` table and would apply the whole history again on a live database, so it is **decided** that the project keeps its own tool and table (golang-migrate and goose at least; others are refused by name), and Praxis's migration, and the ones `add` writes later, are in that tool's format.
+- **Built** (2026-12-30, `stacks/gin/`), and what differs from the above or adds to it:
+  - The record names the tool under `migrationTool` (`name`, `table`, `atStart`), and `cli/src/lifecycle/goProject.ts` puts the project's module path and that tool's format into everything Praxis writes or compares with.
+  - In stage 3 the old history is applied with the old tool first, as on a live database, and then the new command or the application's own start.
+  - The schema (tables, constraints, indexes, functions, triggers, policies, grants) is recorded in stage 1 with `pg_dump` and compared exactly in every later stage. Timeouts, Gin's settings, trusted proxies and the database pool are read from the code and compared.
+  - The reference leaves out what the API did not have: Praxis's rate limits, security headers, CORS rules, body limit, `X-Request-ID` and Idempotency store. A check stops when one is turned on.
+  - Atlas, tern, dbmate, sql-migrate, Flyway and others are refused by name, and so are GORM, `lib/pq`, pgx 4 and migrations written in Go.
 
 ### Django (`django`)
 

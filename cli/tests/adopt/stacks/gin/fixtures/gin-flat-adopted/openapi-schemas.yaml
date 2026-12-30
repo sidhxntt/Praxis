@@ -1,0 +1,53 @@
+    Refusal:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+    Member:
+      type: object
+      required: [id, name, role]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum: [member, admin]
+    Tool:
+      type: object
+      required: [id, title, dailyFee, lent, createdAt]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        dailyFee:
+          type: integer
+        lent:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    Loan:
+      type: object
+      required: [id, toolId, memberId, dueAt, returnedAt, lateFee, createdAt]
+      properties:
+        id:
+          type: string
+        toolId:
+          type: string
+        memberId:
+          type: string
+        dueAt:
+          type: string
+          format: date-time
+        returnedAt:
+          type: [string, "null"]
+          format: date-time
+        lateFee:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time

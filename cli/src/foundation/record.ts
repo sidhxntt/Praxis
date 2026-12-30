@@ -273,6 +273,8 @@ const runtimeSchema = z
   })
   .strict();
 
+const migrationToolSchema = z.object({ name: z.enum(["golang-migrate", "goose"]), table: z.string().regex(/^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?$/, { message: "must be the name of a table" }).optional(), atStart: z.boolean().optional() }).strict();
+
 const apiPrefixSchema = z.string().regex(/^(?:\/[A-Za-z0-9._~-]+)*$/, { message: 'must be a path such as /api, without a trailing slash, or "" for routes at the root' });
 
 const folderSchema = z.string().refine((value) => value !== "" && value !== "." && isRelativePath(value) && !value.endsWith("/"), { message: "must be the project's folder in its repository, such as server or apps/api" });
@@ -289,7 +291,7 @@ const adoptedSchemas: { [P in ServerlessPlatform]: z.ZodType<AdoptedOn[P]> } = {
 
 export const architectureRecordSchema = z
   .discriminatedUnion("architecture", [
-    z.object({ ...recordFields, architecture: z.literal("server"), stack: z.enum(SERVER_STACKS), apiPrefix: apiPrefixSchema.optional(), runtime: runtimeSchema.optional(), folder: folderSchema.optional() }).strict(),
+    z.object({ ...recordFields, architecture: z.literal("server"), stack: z.enum(SERVER_STACKS), apiPrefix: apiPrefixSchema.optional(), runtime: runtimeSchema.optional(), migrationTool: migrationToolSchema.optional(), folder: folderSchema.optional() }).strict(),
     z.discriminatedUnion("platform", [
       z.object({ ...recordFields, architecture: z.literal("serverless"), platform: z.literal("supabase"), folder: folderSchema.optional(), adopted: adoptedSupabase.optional() }).strict(),
       z.object({ ...recordFields, architecture: z.literal("serverless"), platform: z.literal("convex"), folder: folderSchema.optional(), adopted: adoptedConvex.optional() }).strict(),
@@ -330,11 +332,13 @@ export function apiShapeOf(value: unknown): RecordedShape {
   const raw = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const prefix = apiPrefixSchema.safeParse(raw.apiPrefix);
   const runtime = runtimeSchema.safeParse(raw.runtime);
+  const tool = migrationToolSchema.safeParse(raw.migrationTool);
   const folder = folderSchema.safeParse(raw.folder);
   const upgradedFrom = recordFields.upgradedFrom.safeParse(raw.upgradedFrom);
   return {
     ...(prefix.success ? { apiPrefix: prefix.data } : {}),
     ...(runtime.success ? { runtime: runtime.data } : {}),
+    ...(tool.success ? { migrationTool: tool.data } : {}),
     ...(folder.success && raw.folder !== undefined ? { folder: folder.data } : {}),
     ...(upgradedFrom.success && raw.upgradedFrom !== undefined ? { upgradedFrom: upgradedFrom.data } : {}),
   };
@@ -406,6 +410,7 @@ const TOP_KEYS = [
   "contracts",
   "apiPrefix",
   "runtime",
+  "migrationTool",
   "folder",
   "adopted",
   "anchors",
