@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   formatResolvedContext,
@@ -11,7 +13,7 @@ import {
   validateContextMap,
 } from "../../scripts/template-context-lib.mjs";
 
-const root = path.resolve(import.meta.dirname, "../..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 test("context map covers every architecture family and infrastructure target", async () => {
@@ -172,6 +174,62 @@ test("context validation reports missing capability coverage", async () => {
   assert.ok(failures.some((failure) => failure.includes("jwt-auth")));
 });
 
+test("context validation fails when the capability list cannot be read", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "praxis-context-unreadable-"));
+  await mkdir(path.join(directory, "cli/src/config"), { recursive: true });
+  await mkdir(path.join(directory, "cli/templates"), { recursive: true });
+  await writeFile(path.join(directory, "cli/src/config/capabilities.ts"), "export const CAPABILITIES = readCatalog();\n");
+  const failures = await validateContextMap(await loadContextMap(root), directory);
+  assert.ok(failures.some((failure) => failure.startsWith("cannot read the capability list")), failures.join("\n"));
+});
+
+test("CLI refuses wrong options with one line and exit code 2", () => {
+  for (const [args, message] of [
+    [["--config"], /--config needs a value/],
+    [["--config", "--json"], /--config needs a value/],
+    [["--bundle"], /--bundle needs a value/],
+    [["--bundle", "server-gin", "--bundle", "--json"], /--bundle needs a value/],
+    [["--bundle", ""], /--bundle needs a value/],
+    [["--bogus"], /Unknown option: --bogus/],
+    [["--config", "a.json", "--config", "b.json"], /--config can be given once/],
+    [["--config", "a.json", "--bundle", "server-gin"], /either --config or --bundle, not both/],
+    [[], /^Usage: /],
+  ]) {
+    const result = spawnSync(process.execPath, ["scripts/resolve-template-context.mjs", ...args], { cwd: root, encoding: "utf8" });
+    assert.equal(result.status, 2, `${args.join(" ")}: ${result.stderr}`);
+    assert.equal(result.stdout, "", args.join(" "));
+    assert.match(result.stderr, message, args.join(" "));
+    assert.equal(result.stderr.trimEnd().split("\n").length, 1, result.stderr);
+  }
+});
+
+test("CLI refuses an unknown bundle and an unreadable config with one line", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "praxis-context-refused-"));
+  const config = async (name, content) => {
+    await writeFile(path.join(directory, name), content);
+    return ["--config", path.join(directory, name)];
+  };
+  const gin = (capability) => JSON.stringify({
+    schemaVersion: 4, shape: "backend",
+    backend: { architecture: "server", stack: "gin", capabilities: { requested: [capability] } },
+  });
+  for (const [args, message] of [
+    [["--bundle", "nope"], /Unknown context bundle: nope/],
+    [["--bundle", "constructor"], /Unknown context bundle: constructor/],
+    [["--bundle", "__proto__"], /Unknown context bundle: __proto__/],
+    [await config("capability.json", gin("constructor")), /Unsupported capability: constructor/],
+    [await config("null.json", "null"), /the configuration must be a JSON object/],
+    [await config("broken.json", '{\n  "shape": backend\n}\n'), /is not valid JSON/],
+    [["--config", path.join(directory, "missing.json")], /no such file/],
+  ]) {
+    const result = spawnSync(process.execPath, ["scripts/resolve-template-context.mjs", ...args], { cwd: root, encoding: "utf8" });
+    assert.equal(result.status, 1, `${args.join(" ")}: ${result.stdout}`);
+    assert.equal(result.stdout, "", args.join(" "));
+    assert.match(result.stderr, message, args.join(" "));
+    assert.equal(result.stderr.trimEnd().split("\n").length, 1, result.stderr);
+  }
+});
+
 test("CLI resolves a config in both output modes", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "praxis-context-"));
   const configPath = path.join(directory, "praxis.config.json");
@@ -183,7 +241,6 @@ test("CLI resolves a config in both output modes", async () => {
     backend: { framework: "express", language: "typescript", database: "none", auth: "none", cache: "none" },
     deployment: [],
   }));
-  const { spawnSync } = await import("node:child_process");
   const textResult = spawnSync(process.execPath, ["scripts/resolve-template-context.mjs", "--config", configPath], { cwd: root, encoding: "utf8" });
   const jsonResult = spawnSync(process.execPath, ["scripts/resolve-template-context.mjs", "--config", configPath, "--json"], { cwd: root, encoding: "utf8" });
   assert.equal(textResult.status, 0, textResult.stderr);
@@ -224,7 +281,6 @@ test("retired product names appear only on the 1.x migration page and the moved-
 
 test("rendered Wiki links use display text before the page target", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "praxis-wiki-links-"));
-  const { spawnSync } = await import("node:child_process");
   const result = spawnSync(process.execPath, ["scripts/render-github-wiki.mjs", directory], {
     cwd: root,
     encoding: "utf8",
@@ -274,6 +330,7 @@ test("Wiki workflow watches context tooling and publishes every rendered page", 
     assert.match(workflow, new RegExp(escapeRegExp(watched)), `workflow does not watch ${watched}`);
   }
   const destinations = [...renderer.matchAll(/\["[^"]+\.md", "([^"]+\.md)"\]/g)].map((match) => match[1]);
+  assert.ok(destinations.length > 0, "no Wiki destinations found in scripts/render-github-wiki.mjs");
   for (const destination of destinations) assert.match(workflow, new RegExp(`\\b${escapeRegExp(destination)}\\b`), `workflow does not publish ${destination}`);
 });
 

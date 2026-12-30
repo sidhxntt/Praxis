@@ -88,6 +88,7 @@ function LivePreview({ style, device }: { style: Style; device: Device }) {
 
 export default function GalleryPage() {
   const [styles, setStyles] = useState<Style[]>([]);
+  const [catalog, setCatalog] = useState<"loading" | "ready" | "failed">("loading");
   const [query, setQuery] = useState("");
   const [trait, setTrait] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -96,10 +97,22 @@ export default function GalleryPage() {
   const [selectionState, setSelectionState] = useState<"idle" | "sending" | "selected" | "error">("idle");
   const [navShown, setNavShown] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const drawerRef = useRef<HTMLDialogElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const pressedBeside = useRef(false);
 
-  useEffect(() => {
-    fetch("/catalog.json").then((response) => response.json()).then(setStyles);
-  }, []);
+  const loadCatalog = async () => {
+    setCatalog("loading");
+    try {
+      const response = await fetch("/catalog.json");
+      if (!response.ok) throw new Error(`the catalog answered ${response.status}`);
+      setStyles(await response.json());
+      setCatalog("ready");
+    } catch {
+      setCatalog("failed");
+    }
+  };
+  useEffect(() => void loadCatalog(), []);
 
   useEffect(() => {
     document.body.classList.toggle("drawer-open", filtersOpen);
@@ -118,6 +131,20 @@ export default function GalleryPage() {
     .filter((style) => !trait || style.traits.includes(trait))
     .filter((style) => !query.trim() || [style.label, style.description, ...style.traits]
       .join(" ").toLowerCase().includes(query.trim().toLowerCase())), [styles, query, trait]);
+
+  // A modal dialog: the browser keeps the focus in it, closes it on Escape and returns the focus.
+  const openFilters = () => {
+    drawerRef.current?.showModal();
+    searchRef.current?.focus();
+    setFiltersOpen(true);
+  };
+  const closeFilters = () => drawerRef.current?.close();
+  // Chrome's search field takes the first Escape for itself, to empty the field.
+  const closeOnEscape = (event: React.KeyboardEvent) => {
+    if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    closeFilters();
+  };
 
   const openPreview = (style: Style) => {
     setActive(style);
@@ -158,7 +185,7 @@ export default function GalleryPage() {
           <a href="#gallery" tabIndex={navShown ? 0 : -1}>Browse</a>
           <a href="#frameworks" tabIndex={navShown ? 0 : -1}>Frameworks</a>
         </nav>
-        <button type="button" className="pill pill-brand" tabIndex={navShown ? 0 : -1} onClick={() => setFiltersOpen(true)}>Search &amp; filter</button>
+        <button type="button" className="pill pill-brand" tabIndex={navShown ? 0 : -1} onClick={openFilters}>Search &amp; filter</button>
       </header>
     </div>
 
@@ -171,7 +198,7 @@ export default function GalleryPage() {
       demo={false}
       onCta={browse}
       altLabel="Search & filter"
-      onAlt={() => setFiltersOpen(true)}
+      onAlt={openFilters}
       links={[
         { label: "Browse", href: "#gallery" },
         { label: "Frameworks", href: "#frameworks" },
@@ -199,8 +226,8 @@ export default function GalleryPage() {
           <h2 className="display">Explore every <em>page.</em></h2>
         </div>
         <div className="gallery-action-buttons">
-          <p id="count" aria-live="polite">{visible.length} of {styles.length} styles</p>
-          <button id="open-filters" className="open-filters" type="button" aria-expanded={filtersOpen} aria-controls="filter-drawer" onClick={() => setFiltersOpen(true)}><FilterIcon /><span>Search &amp; filter</span>{(query || trait) && <i aria-label="Filters active" />}</button>
+          <p id="count" aria-live="polite">{catalog === "ready" ? `${visible.length} of ${styles.length} styles` : catalog === "loading" ? "Loading styles" : "Styles not loaded"}</p>
+          <button id="open-filters" className="open-filters" type="button" aria-expanded={filtersOpen} aria-controls="filter-drawer" onClick={openFilters}><FilterIcon /><span>Search &amp; filter</span>{(query || trait) && <i aria-label="Filters active" />}</button>
         </div>
       </section>
 
@@ -210,7 +237,9 @@ export default function GalleryPage() {
           <span className="card-copy"><span className="card-heading"><h2>{style.label}</h2><span className="theme-dot" data-theme={style.theme} title={`${style.theme} theme`} aria-hidden="true" /></span><p>{style.description}</p><span className="card-traits">{style.traits.map((t) => <span className="tag" key={t}>{t}</span>)}</span></span>
         </button>)}
       </section>
-      {visible.length === 0 && <p id="empty" className="empty">No directions match those filters. <button type="button" onClick={clearFilters}>Clear them</button> and explore them all.</p>}
+      {catalog === "loading" && <p id="catalog-loading" className="empty" role="status">Loading the landing pages…</p>}
+      {catalog === "failed" && <p id="catalog-error" className="empty" role="alert">The landing pages could not be loaded. Check that Praxis is still waiting in your terminal, then <button type="button" onClick={loadCatalog}>try again</button>.</p>}
+      {catalog === "ready" && visible.length === 0 && <p id="empty" className="empty">No directions match those filters. <button type="button" onClick={clearFilters}>Clear them</button> and explore them all.</p>}
     </main>
 
     <footer className="gallery-foot">
@@ -218,18 +247,17 @@ export default function GalleryPage() {
       <span>Nothing about your project leaves your machine. Pick a direction and the CLI carries on.</span>
     </footer>
 
-    <div className="filter-drawer" data-open={filtersOpen} aria-hidden={!filtersOpen}>
-      <button className="drawer-backdrop" type="button" aria-label="Close filters" tabIndex={filtersOpen ? 0 : -1} onClick={() => setFiltersOpen(false)} />
-      <aside id="filter-drawer" className="filter-panel" aria-label="Search and filter landing-page styles">
-        <header><div><p className="eyebrow">Refine library</p><h2 className="display">Find your <em>direction.</em></h2></div><button className="drawer-close" type="button" aria-label="Close filters" onClick={() => setFiltersOpen(false)}><CloseIcon /></button></header>
-        <label className="search-field"><span>Search styles</span><SearchIcon /><input id="search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by style, mood, or industry" autoComplete="off" /></label>
+    <dialog id="filter-drawer" className="filter-drawer" ref={drawerRef} aria-label="Search and filter landing-page styles" onClose={() => setFiltersOpen(false)} onPointerDown={(event) => { pressedBeside.current = event.target === drawerRef.current; }} onClick={(event) => { if (pressedBeside.current && event.target === drawerRef.current) closeFilters(); }}>
+      <div className="filter-panel">
+        <header><div><p className="eyebrow">Refine library</p><h2 className="display">Find your <em>direction.</em></h2></div><button className="drawer-close" type="button" aria-label="Close filters" onClick={closeFilters}><CloseIcon /></button></header>
+        <label className="search-field"><span>Search styles</span><SearchIcon /><input id="search" ref={searchRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={closeOnEscape} placeholder="Search by style, mood, or industry" autoComplete="off" /></label>
         <div className="drawer-section-heading"><span>Visual traits</span><span>{traits.length}</span></div>
         <div id="traits" className="traits" aria-label="Filter by trait">
           {traits.map((item) => <button key={item} type="button" aria-pressed={trait === item} onClick={() => setTrait(trait === item ? "" : item)}>{item}</button>)}
         </div>
-        <footer><button id="clear-filters" className="clear-filters" type="button" onClick={clearFilters}>Clear filters</button><button className="show-results pill pill-brand" type="button" onClick={() => setFiltersOpen(false)}>Show {visible.length} directions</button></footer>
-      </aside>
-    </div>
+        <footer><button id="clear-filters" className="clear-filters" type="button" onClick={clearFilters}>Clear filters</button><button className="show-results pill pill-brand" type="button" onClick={closeFilters}>Show {visible.length} directions</button></footer>
+      </div>
+    </dialog>
 
     <dialog id="preview" ref={dialogRef} aria-labelledby="preview-title" onClose={() => setActive(null)} onClick={(event) => { if (event.target === dialogRef.current) dialogRef.current?.close(); }}>
       <button className="close" type="button" aria-label="Close preview" onClick={() => dialogRef.current?.close()}><CloseIcon /></button>

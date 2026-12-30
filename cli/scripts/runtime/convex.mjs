@@ -10,6 +10,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { capture, cliRoot, log } from "./lib.mjs";
 import { convexSpecCapabilities, runConvexSpecs } from "./capabilities/platforms/convex.mjs";
+import { publicSettings } from "./fullstack.mjs";
 
 const PRAXIFLOW = path.join(cliRoot, "dist", "index.js");
 
@@ -48,7 +49,8 @@ export async function verifyConvex(target, project, checks, context) {
   }
   if (target.build) {
     await checks.step("frontend build (as the frontend CI builds it)", async () => {
-      // The generated .github/workflows/ci.yml builds with these placeholders until the repository variables exist.
+      // The generated .github/workflows/ci.yml writes the .env.example values first (with Clerk on Next.js,
+      // CLERK_SECRET_KEY is one of them), then builds with these placeholders until the repository variables exist.
       const env = {
         NEXT_PUBLIC_CONVEX_URL: "http://127.0.0.1:3210",
         VITE_CONVEX_URL: "http://127.0.0.1:3210",
@@ -60,6 +62,7 @@ export async function verifyConvex(target, project, checks, context) {
       for (const [name, value] of Object.entries(env)) {
         if (!workflow.includes(`${name}: \${{ vars.`) || !workflow.includes(`'${value}'`)) throw new Error(`.github/workflows/ci.yml no longer builds with ${name}=${value}; keep the harness in step`);
       }
+      await publicSettings(project);
       const result = await capture("npm", ["run", "build"], { cwd: project, env, timeout: 20 * 60_000 });
       if (result.code !== 0) throw new Error(`npm run build failed\n${result.output.slice(-3000)}`);
     });

@@ -90,6 +90,25 @@ describe("loopback UI gallery", () => {
     await expect(session.selection).rejects.toThrow("closed");
   });
 
+  it("lets the browser cache an asset for good only when it was found", async () => {
+    const session = await startGallery({ galleryRoot: await galleryRoot(), timeoutMs: 2_000 });
+    expect((await fetch(`${base(session)}_next/static/chunks/app.js`)).headers.get("cache-control")).toContain("immutable");
+    for (const missing of [
+      "_next/static/chunks/missing.js",
+      "previews/omni-thumbnail.webp",
+      "live/omni/",
+      "live/assets/missing.js",
+      "fonts/inter-tight/missing.woff2",
+    ]) {
+      const response = await fetch(`${base(session)}${missing}`);
+      expect(response.status, missing).toBe(404);
+      expect(response.headers.get("cache-control"), missing).toBeNull();
+      expect(response.headers.get("content-type"), missing).toBeNull();
+    }
+    await session.close();
+    await expect(session.selection).rejects.toThrow("closed");
+  });
+
   it("serves live previews, their scripts and fonts, and nothing else", async () => {
     const root = await galleryRoot();
     const templates = await mkdtemp(path.join(os.tmpdir(), "praxis-gallery-templates-"));

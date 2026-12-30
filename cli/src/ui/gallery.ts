@@ -181,9 +181,10 @@ async function handleRequest(
       const staticRoot = path.resolve(root, "_next/static");
       if (!assetPath.startsWith(`${staticRoot}${path.sep}`)) return send(response, 404, "Not found");
       try {
+        const bytes = await readFile(assetPath);
         response.setHeader("content-type", contentType);
         response.setHeader("cache-control", "public, max-age=31536000, immutable");
-        return send(response, 200, await readFile(assetPath));
+        return send(response, 200, bytes);
       } catch {
         return send(response, 404, "Not found");
       }
@@ -249,9 +250,10 @@ async function handleRequest(
     const preview = pathname.match(/^\/previews\/([a-z0-9-]+)-(thumbnail|desktop|mobile)\.webp$/);
     if (preview && isUiStyleId(preview[1])) {
       try {
+        const bytes = await readFile(path.join(root, pathname));
         response.setHeader("content-type", "image/webp");
         response.setHeader("cache-control", "public, max-age=31536000, immutable");
-        return send(response, 200, await readFile(path.join(root, pathname)));
+        return send(response, 200, bytes);
       } catch {
         return send(response, 404, "Not found");
       }
