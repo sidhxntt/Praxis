@@ -167,9 +167,9 @@ npx praxiflow feature jwt-auth --stack express --out ../jwt-reference   # refere
 
 `seo` and `design` add files, never overwrite one, and list the edits left to you. The backend features are reference code for your agent to port, not a drop-in. `praxiflow feature --help` lists them.
 
-## Adopt an existing Express backend
+## Adopt an existing backend
 
-`npx praxiflow adopt --check` says whether the repository can move to the Praxis architecture in place (Express 5, TypeScript, Prisma 7, PostgreSQL); `npx praxiflow adopt` starts, and `--next` checks each stage your agent finishes.
+`npx praxiflow adopt --check` says whether the repository can move to the Praxis architecture in place: Express 5 with Prisma 7 (alone or with its frontend), Django 6, Gin with pgx, Supabase or Convex. `npx praxiflow adopt` starts, and `--next` checks each stage your agent finishes.
 
 ## MCP server and Claude Code plugin
 

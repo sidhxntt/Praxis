@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { missingSecrets, overrideYaml, postgresUrl, readDotenv, targetPorts } from "../../src/verify/compose";
+import { composeProjectName, missingSecrets, overrideYaml, postgresUrl, readDotenv, targetPorts } from "../../src/verify/compose";
 import { advertisedCommand, testServices } from "../../src/verify/steps/tests";
 import { loadVerifyProject } from "../../src/verify/project";
 import { runCapabilityProbes } from "../../src/verify/probes";
@@ -168,8 +168,10 @@ async function verify(root: string, options: { fast?: boolean; runner?: CommandR
   });
 }
 
+/** The part of a Compose project's name that stands for its folder, which is another one in every run of these tests. */
+const withoutFolder = (text: string) => text.replace(/(praxis-verify-[a-z-]+)-[0-9a-f]{6}(?=[ -]|$)/g, "$1");
 const dockerCalls = (runner: { calls: Call[] }) =>
-  runner.calls.filter((call) => call.command === "docker").map((call) => call.args.slice(call.args.indexOf("-p") + 1).join(" "));
+  runner.calls.filter((call) => call.command === "docker").map((call) => withoutFolder(call.args.slice(call.args.indexOf("-p") + 1).join(" ")));
 
 describe("the integration tests' PostgreSQL", () => {
   it("is started from the Compose file on a free port, migrated, used by the tests and removed", async () => {
@@ -519,7 +521,7 @@ describe("the runtime steps", () => {
     const run = await verify(expressProject(), { runner, env: { PRAXIS_VERIFY_DATABASE_URL: "postgresql://x@y/z" } });
     const up = run.report.steps.find((step) => step.id === "runtime.up")!;
     expect(up.ok).toBe(false);
-    expect(up.findings[0]).toMatchObject({ rule: "runtime/compose-up", fix: expect.stringContaining("docker compose -f docker-compose.yml -p praxis-verify-shop logs api") });
+    expect(up.findings[0]).toMatchObject({ rule: "runtime/compose-up", fix: expect.stringMatching(/docker compose -f docker-compose\.yml -p praxis-verify-shop-[0-9a-f]{6} logs api/) });
     expect(up.findings[0].message).toContain("container shop-api-1 is unhealthy");
     expect(up.findings[0].message).toContain("Last log lines of api:\napi-1  | Invalid configuration: JWT_SIGNING_KEY is required\nIts health check answered:\nconnect ECONNREFUSED 127.0.0.1:4000");
     expect(run.report.steps.at(-1)).toMatchObject({ id: "runtime.down", ok: true });
@@ -529,7 +531,7 @@ describe("the runtime steps", () => {
     const root = fakeProject({ config: { ...expressV4, name: "My Shop!" }, packageJson: false, files: { "compose.yaml": "services: {}\n" } });
     const runner = scriptedDocker({ services: {} });
     await verify(root, { runner });
-    expect(runner.calls[0].args.slice(0, 5)).toEqual(["compose", "-f", path.join(root, "compose.yaml"), "-p", "praxis-verify-my-shop"]);
+    expect(runner.calls[0].args.slice(0, 5).map(withoutFolder)).toEqual(["compose", "-f", path.join(root, "compose.yaml"), "-p", "praxis-verify-my-shop"]);
   });
 });
 
@@ -605,5 +607,16 @@ describe("Compose helpers", () => {
     const scheduler = /"scheduler":\n {4}environment:\n((?: {6}.*\n)+)/.exec(up.override ?? "")?.[1] ?? "";
     expect(scheduler).toMatch(/^ {6}STRIPE_SECRET: "[0-9a-f]{48}"\n$/);
     expect(up.override).not.toContain('"redis"');
+  });
+});
+
+describe("the Compose project's name", () => {
+  const name = (root: string, suffix?: string) => composeProjectName({ project: { name: "Shop API", root } } as unknown as VerifyContext, suffix);
+
+  it("is the same for one folder and another for a project of the same name elsewhere", () => {
+    expect(name("/work/a")).toMatch(/^praxis-verify-shop-api-[0-9a-f]{6}$/);
+    expect(name("/work/a")).toBe(name("/work/a"));
+    expect(name("/work/b")).not.toBe(name("/work/a"));
+    expect(name("/work/a", "tests")).toBe(`${name("/work/a")}-tests`);
   });
 });

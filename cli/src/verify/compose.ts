@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -73,10 +73,11 @@ export function composeFile(context: VerifyContext): string | undefined {
   return undefined;
 }
 
-/** A Compose project name of its own ("praxis-verify-<name>[-suffix]"). */
+/** A Compose project name of its own ("praxis-verify-<name>-<folder>[-suffix]"), so two projects of one name on a computer do not stop each other's stack. */
 export function composeProjectName(context: VerifyContext, suffix = ""): string {
   const slug = context.project.name.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|[-_]+$/g, "") || "project";
-  return `praxis-verify-${slug}${suffix ? `-${suffix}` : ""}`;
+  const folder = createHash("sha256").update(context.project.root).digest("hex").slice(0, 6);
+  return `praxis-verify-${slug}-${folder}${suffix ? `-${suffix}` : ""}`;
 }
 
 /** `docker compose -f <file> [-f <override>] -p <name> <args>`, run beside the Compose file. */

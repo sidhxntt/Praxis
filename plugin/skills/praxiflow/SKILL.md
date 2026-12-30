@@ -37,7 +37,7 @@ JSON Schema of each).
 | `choose_template` | `praxiflow templates` | Open the local template gallery in the person's browser; returns its `url` and an `id` at once |
 | `template_choice` | `praxiflow templates` | For that `id`: `waiting`, or the picked template (or `starter`); with `out`, also write a frontend-only project with it into an empty folder and list the files to copy |
 | `feature` | `praxiflow feature` | In a project Praxis did **not** generate: add the SEO and AI-search files (`seo`) or the design skills (`design`) and get the steps left to do, or write a backend feature as reference code to a separate folder (`stack` and `out`) |
-| `adopt` | `praxiflow adopt` | For an existing Express backend Praxis did **not** generate: bring it onto the Praxis architecture in place, stage by stage. `check` first: whether it can be, every blocker with its fix, and what would change. Then without it to start, and `next` after each stage's steps are done and committed. See "Adopt an existing backend" |
+| `adopt` | `praxiflow adopt` | For an existing backend Praxis did **not** generate (Express, alone or with its frontend; Django; Gin; Supabase; Convex): bring it onto the Praxis architecture in place, stage by stage. `check` first: whether it can be, every blocker with its fix, and what would change. Then without it to start, and `next` after each stage's steps are done and committed. See "Adopt an existing backend" |
 | `add_resource` | `praxiflow add resource` | Write a feature: on Express, Django or Gin the module folder (routes, service, repository, schemas, errors, tests), its model and migration, the OpenAPI paths and the router registration; on Convex the table and indexes in `schema.ts`, `<name>/{queries,mutations,internal,handler}.ts` and `handler.test.ts`; on Supabase a table migration with row level security, a pgTAP suite and the regenerated types. `fields` such as `title:string,price:int,ownerId:ref(users)` |
 | `add_endpoint` | `praxiflow add endpoint` | Express, Django and Gin: add one route (handler, service function, schemas, OpenAPI operation, test) to a module `add_resource` wrote |
 | `add_job` | `praxiflow add job` | Add a background job to a module; needs the background-jobs capability (scheduled-jobs with `schedule`; on Convex a `crons.ts` entry; on Supabase a `pg_cron` schedule, no module) |
@@ -112,11 +112,11 @@ The other tools need a project Praxis generated. For one feature in somebody els
 
 ### Adopt an existing backend
 
-When the user wants their existing Express backend on the Praxis architecture, call `adopt` and do what it returns:
+When the user wants their existing backend on the Praxis architecture, call `adopt` and do what it returns:
 
-1. `check: true`, with `project` set to the backend's folder when it is not the repository's root (`project: "server"`; keep passing it to every later tool). Show the user the blockers, what would change and the routes it found. Upgrading Express or Prisma, or moving to TypeScript, is a change of its own that comes first: never fold it into the adoption.
+1. `check: true`, with `project` set to the backend's folder when it is not the repository's root (`project: "server"`; keep passing it to every later tool). Show the user the blockers, what would change and the routes it found. Upgrading a framework, or moving to TypeScript, is a change of its own that comes first: never fold it into the adoption.
 2. Work on a branch of its own. Call `adopt` without `check`; it returns the `steps` of stage 1.
-3. Do the steps, commit, then call it with `next: true`. `ok: false` lists `findings` to fix; `ok: true` returns the steps of the next stage. A call takes minutes and needs Docker.
+3. Do the steps, commit, then call it with `next: true`. `ok: false` lists `findings` to fix; `ok: true` returns the steps of the next stage. A call takes minutes and needs Docker (on Convex it does not).
 4. Go on until `stage` is null. Then the other tools work on the project.
 
 Rules for it:
@@ -124,6 +124,9 @@ Rules for it:
 - The user must see the whole list of routes in stage 1 and say what is missing. A route that is not listed is not checked.
 - Move files, split them, and correct imports and wiring as much as the layers need. Do not change business logic: no condition, calculation, query or message, and not the order in which things happen. When something looks like a bug or unsafe, leave it as it is and tell the user.
 - When stage 3 passes, `logic` compares every function with the old code. Show the user the whole list: for each entry, what differs and why. Put back what the move did not need, and write the reason beside the rest in the decision record. It is a list to read, not a check that fails: do not leave an entry out because the tests pass.
+- An Express backend and a frontend in one repository: run `check` at the root. If it refuses because other projects are there, show the user the note: adopting the two together is their decision. Do not change the frontend apart from import paths.
+- Supabase: never edit an old migration, a policy, a grant, a database function or `verify_jwt`, and keep every function's folder name. Convex: keep every file with functions where it is and move only their code, word for word; never run `npx convex dev` against a deployment. Django: an app keeps its label and its migration names. Gin: the module path and the migration tool stay.
+- Routes and functions added with the generators have no sign-in of the project's own: put it in front of them, and say so to the user.
 - Record what the API does, not what it should do. If you find a bug or a security hole, tell the user and leave it: fixing it is a later change.
 - After stage 1 never edit `test/behaviour`. A failing test means the code changed behaviour.
 - `adopt/answer-changed` and `adopt/path-matching` mean an answer is not what the old code gave. Correct the code. Only when the user wants the change, add it to `accepted` in `praxis.adoption.json` with their reason.

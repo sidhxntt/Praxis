@@ -157,7 +157,7 @@ praxiflow verify --fast --json  # one JSON document for an agent
 
 1. **Static:** dependencies, the architecture record, format, lint, type check (an Astro frontend uses `astro check`, a Vue one `vue-tsc`, an Angular one `tsc` with `tsconfig.app.json` and `tsconfig.spec.json`), the architecture check, the OpenAPI contract, `praxiflow doctor` and `doctor --architecture`.
 2. **Tests:** unit, then integration against real services.
-3. **Runtime** (left out by `--fast`): `docker compose up --wait` in its own Compose project (`praxis-verify-<name>`), migrations and seed data when the record names them, the health endpoints and capability probes, then `down --volumes`, whatever happened. Serverless backends run the platform's local stack instead.
+3. **Runtime** (left out by `--fast`): `docker compose up --wait` in its own Compose project (`praxis-verify-<name>-<folder>`, where the last part stands for the project's folder), migrations and seed data when the record names them, the health endpoints and capability probes, then `down --volumes`, whatever happened. Serverless backends run the platform's local stack instead.
 
 Each check's command comes from `praxis.architecture.json` (`commands.<purpose>`), then a `package.json` script, then the stack's CI default. In a full-stack project the frontend has steps of its own, beside every backend: `static.frontend-lint`, `static.frontend-typecheck` and `tests.frontend` run its `lint`, `typecheck` and `test` scripts in `frontend/` (the generated frontends have no `typecheck` script, so the type check is the compiler named above; a JavaScript frontend has none). `--fast` runs them too: it leaves out the runtime phase and nothing else, on either side. Verify does not build the frontend on its own; the full run builds its image where the Compose file has one.
 
@@ -229,7 +229,7 @@ A relative path is taken from the current folder, and the project is the one tha
 `praxiflow` alone inside a project, or `praxiflow status`, prints one screen:
 
 ```text
-api  . · Praxis 2.7.0
+api  . · Praxis 2.8.0
 
 Architecture
   Backend       TypeScript + Express (server)
@@ -240,7 +240,7 @@ Architecture
 Health
   ✓ doctor: no drift
   ✗ agent files: 2 stale: praxis.architecture.json, AGENTS.md
-  ✓ version: up to date (2.7.0)
+  ✓ version: up to date (2.8.0)
 
 Can be added
   Modules       auth.jwt, auth.clerk, auth.supabase, auth.social,
@@ -351,7 +351,7 @@ praxiflow adopt --next         # check the current stage; when it passes, go to 
 
 `--check` reads the repository and writes nothing. Its report has:
 
-- `blockers`: every reason the repository cannot be adopted as it is, each with a stable `code` and what to do. A stack Praxis has no template for (NestJS, Fastify, Rails, FastAPI) is `stack-unsupported`. In 2.7.0, one it generates but cannot adopt yet (Django, Gin, Convex, Supabase) is `stack-not-available`. A dirty tree and the default branch are blockers too.
+- `blockers`: every reason the repository cannot be adopted as it is, each with a stable `code` and what to do. A stack Praxis has no template for (NestJS, Fastify, Rails, FastAPI) is `stack-unsupported`. A dirty tree and the default branch are blockers too.
 - `detected`: the entry file, the build, start and test commands, the port, the names of the environment variables, the migrations, the CI and hosting files, and the routes. Routes are found by reading the code, through imported routers, factories and `use("/prefix", router)`; a path built at run time is not seen.
 - `config`: the configuration the project would get. Sign-in is always `none`: the project's own stays its own code.
 - `changes`: the files and packages stage 2 would add, and the files later stages add or merge, with the reason each one waits.
@@ -391,7 +391,7 @@ A finding has the same fields as one of `verify`: `file`, `line`, `rule` (`adopt
 
 ### Adopt on other stacks
 
-Unreleased: in the version after 2.7.0.
+From 2.8.0.
 
 **Express with a frontend.** The two are adopted as one project when they are in one package, in two folders with no other project beside them, or in a workspace that lists both. When the repository also holds other projects, `praxiflow adopt --check` prints a configuration; save it outside the repository and pass it with `--config` to adopt the two together. The folders become `backend/` and `frontend/` in stage 3, and every other folder stays. Lockfiles stay where they are; one package becomes a workspace that keeps its lockfile and the scripts at the root. In `praxis.adoption.json`, `app` is about the backend's folder, and `frontend` has the build command, the folder it writes to, test values for the variables the build reads, and `accepted`: changes to the frontend that the person wants now, by file, page, request or `build`, each with a reason. The behaviour tests are in `test/behaviour` at the project's root. The frontend's code does not change, apart from import paths: its files, pages, requests and the files its build writes are compared. No test looks at the screens.
 

@@ -187,13 +187,12 @@ def test_idempotency_replays_and_refuses_reuse(monkeypatch: pytest.MonkeyPatch) 
     assert other.status_code == 409
     assert error_of(other)["code"] == "idempotency_key_reused"
     # Another caller, by a token or a cookie that only the views check, never gets this answer.
-    for credentials in ({"HTTP_AUTHORIZATION": "Bearer ada"}, {"HTTP_COOKIE": "session=ada"}):
+    for name, value in (("Authorization", "Bearer ada"), ("Cookie", "session=ada")):
         own = client.post(
             "/api/v1/_test/echo",
             body,
             content_type="application/json",
-            HTTP_IDEMPOTENCY_KEY="key-1",
-            **credentials,
+            headers={"Idempotency-Key": "key-1", name: value},
         )
         assert own.status_code == 201
         assert "Idempotent-Replayed" not in own
