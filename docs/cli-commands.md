@@ -351,7 +351,7 @@ praxiflow adopt --next         # check the current stage; when it passes, go to 
 
 `--check` reads the repository and writes nothing. Its report has:
 
-- `blockers`: every reason the repository cannot be adopted as it is, each with a stable `code` and what to do. A stack Praxis has no template for (NestJS, Fastify, Rails, FastAPI) is `stack-unsupported`; one it generates but cannot adopt yet (Django) is `stack-not-available`. A dirty tree and the default branch are blockers too.
+- `blockers`: every reason the repository cannot be adopted as it is, each with a stable `code` and what to do. A stack Praxis has no template for (NestJS, Fastify, Rails, FastAPI) is `stack-unsupported`. In 2.7.0, one it generates but cannot adopt yet (Django, Gin, Convex, Supabase) is `stack-not-available`. A dirty tree and the default branch are blockers too.
 - `detected`: the entry file, the build, start and test commands, the port, the names of the environment variables, the migrations, the CI and hosting files, and the routes. Routes are found by reading the code, through imported routers, factories and `use("/prefix", router)`; a path built at run time is not seen.
 - `config`: the configuration the project would get. Sign-in is always `none`: the project's own stays its own code.
 - `changes`: the files and packages stage 2 would add, and the files later stages add or merge, with the reason each one waits.
@@ -411,7 +411,17 @@ Functions, HTTP routes, tables, indexes and scheduled jobs are compared exactly 
 
 In `praxis.adoption.json`, `app.build` is the command that builds the program; add build tags there when a sign-in for tests needs one. `migratesAtStart` says whether the application applies its migrations itself. A handler for every other path is listed as `GET /*path` and `GET /`. Stage 2 adds one migration, for the tables `idempotency_keys` and `service_metadata`; nothing uses them until the Idempotency store is turned on. In stage 3 the migrations move unchanged to `db/migrations`, `cmd/server` becomes `cmd/api`, and `cmd/migrate` applies the migrations with the project's own tool. The database schema, the server's timeouts, Gin's settings and the database pool are compared with the old code's.
 
-Code: `cli/src/adopt/`. What a stack does its own way is behind the interface in `stack.ts`, in a folder of `stacks/`; how to add one is in `docs/superpowers/specs/2026-12-30-adopt-stacks.md`. The comparison is `logic.ts`, which knows no language or framework, with a reader per language (`logicTypescript.ts`) and what is Express's in `stacks/express/checks.ts`. Tests: `cli/tests/adopt/`, with an Express API Praxis did not write as the fixture. `PRAXIS_ADOPT_E2E=1 npx vitest run tests/adopt/e2e.test.ts` runs a whole adoption, done by hand in `handAdopted.ts`, with the real npm, Prisma, PostgreSQL, Compose and Jest, then `verify`, the generators, `add`, `doctor` and `upgrade` on the result: once in a repository of its own, once as the folder `server/` of a larger one. Every other stack has an `e2e.test.ts` of its own in `cli/tests/adopt/stacks/<id>/`. `PRAXIS_ADOPT_GRADE=<folder>` runs the fixture's behaviour tests against an adoption of the same API that an agent did.
+**Django.** `adopt` needs Django 6, Django REST framework, psycopg 3, migrations for every app with models, one `DATABASE_URL`, and `uv.lock` or `pdm.lock` beside `manage.py`. The checks need Docker and the project's tool, and start the project with its host's own command and settings module. In `praxis.adoption.json`:
+
+- `accounts` are commands that run after the migrations on every empty database, for an account no route can make; `createsuperuser --noinput` or the project's own command is proposed.
+- `legacyModules` are files that stay at their old place and only import from the new one.
+- `settingsChanged` takes a change to a setting that you want, with its reason, and the decision record lists it.
+- `environment`: an empty value means that the variable is not set.
+- `app.postgresImage` names the PostgreSQL the checks run on.
+
+Stage 3 stops when a table, a recorded migration, a URL, a permission class or a setting is not what it was. An adopted API starts while PostgreSQL is away if it did so before: the reference leaves the start check of a new project out. An API that serves its own OpenAPI document shows Praxis's health probes in it afterwards; accept that change under `accepted`.
+
+Code: `cli/src/adopt/`. What a stack does its own way is behind the interface in `stack.ts`, in a folder of `stacks/`; how to add one is in `docs/superpowers/specs/2026-12-30-adopt-stacks.md`. The comparison is `logic.ts`, which knows no language or framework, with a reader per language (`logicTypescript.ts`) and what is Express's in `stacks/express/checks.ts`. Tests: `cli/tests/adopt/`, with an Express API Praxis did not write as the fixture. `PRAXIS_ADOPT_E2E=1 npx vitest run tests/adopt/e2e.test.ts` runs a whole adoption, done by hand in `handAdopted.ts`, with the real npm, Prisma, PostgreSQL, Compose and Jest, then `verify`, the generators, `add`, `doctor` and `upgrade` on the result: once in a repository of its own, once as the folder `server/` of a larger one. Every other stack has an `e2e.test.ts` of its own in `cli/tests/adopt/stacks/<id>/`; on Django, `PRAXIS_ADOPT_TOOL=uv` or `pdm` picks one tool. `PRAXIS_ADOPT_GRADE=<folder>` runs the fixture's behaviour tests against an adoption of the same API that an agent did.
 
 ## praxiflow upgrade
 

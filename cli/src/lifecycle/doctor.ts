@@ -1441,12 +1441,13 @@ async function checkEnvironment(
   for (const item of plan.contributions) {
     if (item.kind !== "env" || ignored(item.path)) continue;
     const text = await readText(root, item.path);
-    const names = new Set(
-      (text ?? "").split(/\r?\n/).map((line) => /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line)?.[1]),
-    );
+    // An adopted Django project keeps the names it had: a variable its typed configuration does not read is not missing, and one it does not use may be a comment.
+    const reader = item.module === "server.django" ? await readText(root, path.posix.join(path.posix.dirname(item.path), "core/config.py")) : undefined;
+    const assigned = reader === undefined ? /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/ : /^\s*(?:#\s*)?(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/;
+    const names = new Set((text ?? "").split(/\r?\n/).map((line) => assigned.exec(line)?.[1]));
     for (const line of item.lines) {
       const name = line.slice(0, line.indexOf("="));
-      if (names.has(name) || unread(name)) continue;
+      if (names.has(name) || unread(name) || (reader !== undefined && !reader.includes(`"${name}"`))) continue;
       findings.push({
         severity: "warning",
         code: "env-missing",

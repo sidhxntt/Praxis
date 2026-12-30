@@ -104,7 +104,12 @@ def _not_ready_handler(
 def run_with_timeout(work: Callable[[], None], timeout_seconds: float, what: str) -> None:
     """Runs ``work`` on a daemon thread and raises TimeoutError when it takes longer."""
     executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="praxis")
-    future = executor.submit(work)
+    try:
+        future = executor.submit(work)
+    except RuntimeError:
+        # An exiting interpreter (the atexit handler in config/wsgi.py) starts no more threads.
+        work()
+        return
     try:
         future.result(timeout=timeout_seconds)
     except FutureTimeout as error:

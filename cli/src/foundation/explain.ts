@@ -73,6 +73,10 @@ export function explain(record: ArchitectureRecord, path: string): Explanation {
     ?? (featureForPath(record, inBackend) ? layerById(record, record.moduleRules.layer) : undefined)
     ?? layerFromFolderNote(record, inBackend);
   if (!layer) {
+    if (record.architecture === "server" && record.legacyModules?.includes(inBackend)) {
+      base.rules.push("This file is at an old address that something outside the code names: an applied migration, a host's start command or a setting. Keep it, and write no code there: it only imports from the new place.");
+      return base;
+    }
     base.rules.push(
       isSource(record, inBackend)
         ? `This file is outside every layer. Move it into a layer, or add its path to a layer in ${ARCHITECTURE_RECORD_FILE} and run praxiflow sync.`

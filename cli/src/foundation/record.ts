@@ -6,6 +6,7 @@
  */
 import { z } from "zod";
 import { normalizePath } from "./glob";
+import { forPythonTool, PYTHON_TOOLS, PythonTool } from "./pythonTool";
 import { isServerlessPlatform, isServerStack, stackDescriptor } from "./stacks";
 import {
   AdoptedOn,
@@ -291,7 +292,7 @@ const adoptedSchemas: { [P in ServerlessPlatform]: z.ZodType<AdoptedOn[P]> } = {
 
 export const architectureRecordSchema = z
   .discriminatedUnion("architecture", [
-    z.object({ ...recordFields, architecture: z.literal("server"), stack: z.enum(SERVER_STACKS), apiPrefix: apiPrefixSchema.optional(), runtime: runtimeSchema.optional(), migrationTool: migrationToolSchema.optional(), folder: folderSchema.optional() }).strict(),
+    z.object({ ...recordFields, architecture: z.literal("server"), stack: z.enum(SERVER_STACKS), apiPrefix: apiPrefixSchema.optional(), runtime: runtimeSchema.optional(), migrationTool: migrationToolSchema.optional(), pythonTool: z.enum(PYTHON_TOOLS).optional(), legacyModules: z.array(relativePath).optional(), folder: folderSchema.optional() }).strict(),
     z.discriminatedUnion("platform", [
       z.object({ ...recordFields, architecture: z.literal("serverless"), platform: z.literal("supabase"), folder: folderSchema.optional(), adopted: adoptedSupabase.optional() }).strict(),
       z.object({ ...recordFields, architecture: z.literal("serverless"), platform: z.literal("convex"), folder: folderSchema.optional(), adopted: adoptedConvex.optional() }).strict(),
@@ -333,12 +334,16 @@ export function apiShapeOf(value: unknown): RecordedShape {
   const prefix = apiPrefixSchema.safeParse(raw.apiPrefix);
   const runtime = runtimeSchema.safeParse(raw.runtime);
   const tool = migrationToolSchema.safeParse(raw.migrationTool);
+  const pythonTool = z.enum(PYTHON_TOOLS).safeParse(raw.pythonTool);
+  const legacyModules = z.array(relativePath).min(1).safeParse(raw.legacyModules);
   const folder = folderSchema.safeParse(raw.folder);
   const upgradedFrom = recordFields.upgradedFrom.safeParse(raw.upgradedFrom);
   return {
     ...(prefix.success ? { apiPrefix: prefix.data } : {}),
     ...(runtime.success ? { runtime: runtime.data } : {}),
     ...(tool.success ? { migrationTool: tool.data } : {}),
+    ...(pythonTool.success ? { pythonTool: pythonTool.data } : {}),
+    ...(legacyModules.success ? { legacyModules: legacyModules.data } : {}),
     ...(folder.success && raw.folder !== undefined ? { folder: folder.data } : {}),
     ...(upgradedFrom.success && raw.upgradedFrom !== undefined ? { upgradedFrom: upgradedFrom.data } : {}),
   };
@@ -361,6 +366,16 @@ function adoptedOfAnother(value: unknown): string | undefined {
   const other = platform && SERVERLESS_PLATFORMS.find((item) => item !== platform && adoptedOn(item, value));
   if (!platform || !other) return undefined;
   return `adopted: this is what a ${ADOPTED_FORM[other].name} project has (${ADOPTED_FORM[other].form}), and "platform" is "${platform}". A ${ADOPTED_FORM[platform].name} project has ${ADOPTED_FORM[platform].form}.`;
+}
+
+/** A Django record for a project with this tool: every command it names. */
+export function withPythonTool(record: ArchitectureRecord, tool: PythonTool | undefined): ArchitectureRecord {
+  if (tool !== "uv") return record;
+  return {
+    ...record,
+    commands: Object.fromEntries(Object.entries(record.commands).map(([name, command]) => [name, forPythonTool(command, tool)])),
+    enforcement: { ...record.enforcement, command: forPythonTool(record.enforcement.command, tool) },
+  };
 }
 
 /** Parses a record read from disk; throws a readable error when it is invalid. */
@@ -411,6 +426,8 @@ const TOP_KEYS = [
   "apiPrefix",
   "runtime",
   "migrationTool",
+  "pythonTool",
+  "legacyModules",
   "folder",
   "adopted",
   "anchors",

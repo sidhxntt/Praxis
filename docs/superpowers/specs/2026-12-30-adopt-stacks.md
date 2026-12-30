@@ -147,7 +147,13 @@ Built 2026-12-30, in `stacks/express-web/`. What it decided, with the reasons:
 - **`frozen`:** `changedFiles(…, [":(glob)**/migrations/*.py"], true)`: an app may move, its migrations may not change. `inspect`: `makemigrations --check` in the copy finds nothing, so no table changes its name.
 - **`compare`:** a reader for Python, with imports as relative paths, as for Go.
 - **Awkward:** an app that moves keeps its `label` in its `AppConfig`, or its tables and the recorded migration names change. `verify` runs `pdm` (`cli/src/verify/commands.ts`), so support for the project's own tool comes with this stack: `uv` at least, others are refused by name. **Decided:** a project keeps its package tool. Settings modules and `DJANGO_SETTINGS_MODULE` are a start command: rule 6.
+- **Built** (2026-12-30, `stacks/django/`), and what differs from the above or adds to it:
+  - `makemigrations --check` does not notice a changed app label on a fresh database. So stage 1 records the catalog, the applied migrations, the URL patterns with their permission, authentication and throttle classes, and a hash of every setting, and every later stage compares them (`runtime.ts`).
+  - uv and PDM are supported; Poetry, Pipenv, pip and Conda are refused by name. The record names uv under `pythonTool`, and `cli/src/foundation/pythonTool.ts` turns the text written for PDM into uv's.
+  - Files that something outside the code names (an applied migration, a start command, `DJANGO_SETTINGS_MODULE`) stay under `legacyModules` and may only import from the new place (`legacy-module`).
+  - `config/runtime.py` of the reference leaves out the check of the database at the start, so an API that starts without its database still does.
+  - Django 6 is required, and an app with the label `core` that has migrations is refused, because Praxis's own app has that label.
 
 ## When the branches are merged
 
-A stack's branch leaves these files alone and puts its text for them in the pull request; whoever merges adds it: `cli/CHANGELOG.md`, `docs/cli-commands.md` (the section on `adopt`), `docs/limits-and-disclaimers.md`, `docs/using-with-agents.md`, `docs/repository-map.md`, `README.md`, `cli/README.md` and `plugin/skills/praxiflow/SKILL.md`. After every merge: the two generated files above, `npm run docs:check`, all of `cli/tests/adopt`, and one end-to-end adoption of Express.
+A stack's branch leaves these files alone and puts its text for them in the pull request; whoever merges adds it: `cli/CHANGELOG.md`, `docs/cli-commands.md` (the section on `adopt`), `docs/limits-and-disclaimers.md`, `docs/using-with-agents.md`, `docs/repository-map.md`, `README.md`, `cli/README.md` and `plugin/skills/praxiflow/SKILL.md`. After every merge: the two generated files above, `npm run docs:check`, all of `cli/tests/adopt`, and one end-to-end adoption of Express. The end-to-end tests use fixed container names, so only one of each may run at a time on a computer.

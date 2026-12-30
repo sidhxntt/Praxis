@@ -20,6 +20,7 @@ export const CHECK_RULES = {
   featureNotInRecord: "feature-not-in-record",
   missingAnchor: "missing-anchor",
   outsideLayers: "outside-layers",
+  legacyModule: "legacy-module",
   supabaseRls: "supabase-rls",
   supabaseVerifyJwt: "supabase-verify-jwt",
   supabaseServiceRole: "supabase-service-role-in-frontend",
@@ -203,10 +204,38 @@ export function checkAnchors(record: ArchitectureRecord, files: ProjectFiles): F
 // Files outside every layer (warning)
 // ---------------------------------------------------------------------------
 
+/** The first line of a Python file that is more than an import, a docstring, a comment or __all__. */
+function pythonCodeLine(source: string): number | undefined {
+  // Texts, comments and what is in brackets keep only their line breaks.
+  const breaks = (text: string) => text.replace(/[^\n]/g, "");
+  let text = source.replace(/("""|''')[\s\S]*?\1|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*/g, breaks);
+  for (let before = ""; before !== text;) [before, text] = [text, text.replace(/\([^()]*\)|\[[^[\]]*\]/g, breaks)];
+  const index = text.split("\n").findIndex((line) => line.trim() !== "" && !/^(?:from\s+[\w.]+\s+import\b|import\s|__all__\s*(?::[^=]*)?\+?=\s*$)[^;]*$/.test(line));
+  return index < 0 ? undefined : index + 1;
+}
+
 export function checkOutsideLayers(record: ArchitectureRecord, files: ProjectFiles): Finding[] {
   const findings: Finding[] = [];
-  for (const [path, relative] of backendFiles(record, toMap(files))) {
-    if (!isSource(record, relative) || layerForPath(record, relative)) continue;
+  const legacy = record.architecture === "server" ? record.legacyModules ?? [] : [];
+  for (const [path, relative, contents] of backendFiles(record, toMap(files))) {
+    // pytest reads a conftest.py for the folders below it, so one for every feature's tests is above them.
+    if (!isSource(record, relative) || layerForPath(record, relative) || /(^|\/)conftest\.py$/.test(relative)) continue;
+    if (legacy.includes(relative)) {
+      const line = pythonCodeLine(contents);
+      if (line !== undefined) {
+        findings.push({
+          file: path,
+          line,
+          rule: CHECK_RULES.legacyModule,
+          severity: "error",
+          message: `${path} is there because something outside the code names it, so it may only import from the new place, and it has code of its own.`,
+          fix: "Move the code to its layer and import it here.",
+        });
+      }
+      continue;
+    }
+    // The packages those files are in.
+    if (relative.endsWith("/__init__.py") && legacy.some((file) => file.startsWith(relative.slice(0, -"__init__.py".length))) && pythonCodeLine(contents) === undefined) continue;
     findings.push({
       file: path,
       line: null,

@@ -1,0 +1,6 @@
+{
+  "packed": 48000,
+  "unpacked": 211000,
+  "entries": 13,
+  "reason": "Adopting a Django project: twelve modules in dist/adopt/stacks/django (a reader for Python, its URLconfs and pyproject.toml, what the running project says about its tables, addresses and settings, and the steps) and dist/foundation/pythonTool.js, which turns what Praxis writes for PDM into uv's. All of it code and text, 2 kB of it in the changelog."
+}

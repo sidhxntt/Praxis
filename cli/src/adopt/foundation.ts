@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { PraxisConfig } from "../config/schema";
 import { ARCHITECTURE_RECORD_FILE } from "../foundation";
-import { AdoptedConvex, AdoptedSupabase, DEFAULT_API_PREFIX, MigrationToolInfo, RuntimeInfo } from "../foundation/types";
+import { AdoptedConvex, AdoptedSupabase, DEFAULT_API_PREFIX, MigrationToolInfo, RecordedShape, RuntimeInfo } from "../foundation/types";
 import { composeFoundation } from "../lifecycle/project";
 import type { Tree, TreeFile } from "../lifecycle/tree";
 import type { FoundationPlan, LaterFile } from "./stack";
@@ -28,6 +28,9 @@ export interface ApiShape {
   runtime?: RuntimeInfo;
   /** Gin: the project's own migration tool. */
   migrationTool?: MigrationToolInfo;
+  /** Django: the project's own tool, and the files that stay at old addresses. */
+  pythonTool?: RecordedShape["pythonTool"];
+  legacyModules?: RecordedShape["legacyModules"];
   /** The project's folder in its repository, when it is not the root. */
   folder?: string;
   /** Supabase and Convex: what the project had on the day it was adopted. */
@@ -44,7 +47,7 @@ export async function composeServed(config: PraxisConfig, shape: ApiShape, root?
   try {
     const record = path.join(scratch, ARCHITECTURE_RECORD_FILE);
     if (!existsSync(record)) {
-      await writeFile(record, JSON.stringify({ ...(shape.apiPrefix === undefined || shape.apiPrefix === DEFAULT_API_PREFIX ? {} : { apiPrefix: shape.apiPrefix }), ...(shape.runtime ? { runtime: shape.runtime } : {}), ...(shape.migrationTool ? { migrationTool: shape.migrationTool } : {}), ...(shape.folder ? { folder: shape.folder } : {}), ...(shape.adopted ? { adopted: shape.adopted } : {}) }));
+      await writeFile(record, JSON.stringify({ ...(shape.apiPrefix === undefined || shape.apiPrefix === DEFAULT_API_PREFIX ? {} : { apiPrefix: shape.apiPrefix }), ...(shape.runtime ? { runtime: shape.runtime } : {}), ...(shape.migrationTool ? { migrationTool: shape.migrationTool } : {}), ...(shape.pythonTool ? { pythonTool: shape.pythonTool } : {}), ...(shape.legacyModules?.length ? { legacyModules: shape.legacyModules } : {}), ...(shape.folder ? { folder: shape.folder } : {}), ...(shape.adopted ? { adopted: shape.adopted } : {}) }));
     }
     const foundation = await composeFoundation(config, { templatesRoot, projectRoot: scratch });
     await foundation.dispose();

@@ -334,7 +334,8 @@ export interface SeenRequest {
 export async function withRecorder<T>(port: number, use: (address: string, seen: SeenRequest[]) => Promise<T>): Promise<T> {
   const seen: SeenRequest[] = [];
   return withServer((request, response) => {
-    const forward = http.request({ host: "localhost", port, method: request.method, path: request.url, headers: request.headers }, (answer) => {
+    // The lenient parser takes what browsers and proxies take: on Python 3.14, gunicorn ends the headers of its own error page with a bare line break.
+    const forward = http.request({ host: "localhost", port, method: request.method, path: request.url, headers: request.headers, insecureHTTPParser: true }, (answer) => {
       const entry: SeenRequest = { method: request.method ?? "GET", path: new URL(request.url ?? "/", "http://localhost").pathname, status: answer.statusCode ?? 0, headers: answer.headers };
       seen.push(entry);
       const chunks: Buffer[] = [];

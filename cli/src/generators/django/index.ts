@@ -18,6 +18,7 @@
  */
 import { readdir } from "node:fs/promises";
 import path from "node:path";
+import { forPythonTool, PythonTool } from "../../foundation/pythonTool";
 import { ChangeSet, hasAnchor, insertAtAnchor } from "../changes";
 import { EndpointRoute, openapiPath, operationName, parseEndpoint } from "../endpoint";
 import { FieldSpec, parseFields } from "../fields";
@@ -46,7 +47,7 @@ import {
   renderUrls,
   renderViews,
 } from "./files";
-import { defaultPythonTools, PythonTools } from "./tools";
+import { PythonTools, pythonTools } from "./tools";
 
 export interface DjangoGeneratorOptions extends GeneratorOptions {
   python?: PythonTools;
@@ -56,6 +57,12 @@ export interface DjangoGeneratorOptions extends GeneratorOptions {
 export function isDjango(project: GeneratorProject): boolean {
   return project.record.architecture === "server" && project.record.stack === "django";
 }
+
+/** The tool the project is installed and run with. */
+const toolOf = ({ record }: GeneratorProject): PythonTool | undefined => (record.architecture === "server" ? record.pythonTool : undefined);
+
+/** What the generators write, for the project's API prefix and its tool. */
+const changesFor = (project: GeneratorProject): ChangeSet => new ChangeSet(project.root, (text) => forPythonTool(project.served(text), toolOf(project), "generated.py"));
 
 const SETTINGS = "config/settings/base.py";
 const ROOT_URLS = "config/urls.py";
@@ -96,6 +103,7 @@ async function finishDjango(
     list.push({ path: openapi, action: "update" });
     list.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
   }
+  const own = (text: string) => forPythonTool(text, toolOf(project));
   const result: GeneratorResult = {
     ok: true,
     generator,
@@ -105,13 +113,13 @@ async function finishDjango(
     summary: { routes: [], model: null, migration: null, job: null, functions: [], ...details.summary },
     changes: list,
     notes: options.dryRun && details.schema
-      ? [...details.notes, `--dry-run does not run pdm run schema, so ${openapi} is listed without its new operations.`]
+      ? [...details.notes, own(`--dry-run does not run pdm run schema, so ${openapi} is listed without its new operations.`)]
       : details.notes,
-    nextSteps: details.nextSteps,
+    nextSteps: details.nextSteps.map(own),
   };
   if (options.dryRun) return result;
   await changes.apply();
-  const tools = options.python ?? defaultPythonTools;
+  const tools = options.python ?? pythonTools(toolOf(project));
   const python = list
     .filter((change) => change.path.endsWith(".py"))
     .map((change) => path.relative(project.backendDir, path.join(project.root, ...change.path.split("/"))).split(path.sep).join("/"));
@@ -131,9 +139,9 @@ export class DjangoPostError extends GeneratorPostError {
   constructor(result: GeneratorResult, project: GeneratorProject, cause: unknown, schema: boolean) {
     super(result, project, cause);
     const prefix = project.record.root ? `cd ${project.record.root} && ` : "";
-    this.message =
+    this.message = forPythonTool(
       `The ${result.generator} was written, but ${schema ? "formatting it or regenerating openapi/openapi.yaml" : "formatting it"} failed: ${cause instanceof Error ? cause.message : String(cause)}\n` +
-      `The changes were kept. Finish with: ${prefix}pdm install && pdm run ruff format .${schema ? " && pdm run schema" : ""}`;
+      `The changes were kept. Finish with: ${prefix}pdm install && pdm run ruff format .${schema ? " && pdm run schema" : ""}`, toolOf(project));
   }
 }
 
@@ -155,6 +163,27 @@ function fixtureOf(models: string): Array<[string, string]> | null {
     values.push([name, value]);
   }
   return values;
+}
+
+/** The name of a feature's model: of several, the one that is called like the feature. */
+function modelIn(models: string, target: string): string | undefined {
+  const names = [...models.matchAll(/^class (\w+)\((?![^)]*(?:Choices|Enum|Manager|QuerySet)\b)[^)]*\):(?!(?:\n(?: [^\n]*)?)*?\n {8}abstract = True)/gm)].map((match) => match[1]);
+  return names.find((name) => name === resourceNames(target).model || name.toLowerCase() === target.replace(/_/g, "")) ?? /^class (\w+)\(models\.Model\):/m.exec(models)?.[1] ?? names[0];
+}
+
+/** Whether the rows of a model have a number as their key. An adopted model may have its key from a base class of the project. */
+async function countsRows(project: GeneratorProject, changes: ChangeSet, models: string, model: string, depth = 0): Promise<boolean> {
+  const [, bases, body] = new RegExp(`^class ${model}\\(([^)]*)\\):((?:\\n(?:[ \\t][^\\n]*)?)*)`, "m").exec(models) ?? [];
+  if (body === undefined) return true;
+  const key = /^ +\w+(?: *:[^=\n]*)? = (?:models\.)?(\w+)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*?\bprimary_key=True/m.exec(body)?.[1];
+  if (key) return key !== "UUIDField";
+  for (const base of bases.split(",").map((name) => name.trim().split(".").pop()!)) {
+    const own = new RegExp(`^class ${base}\\(`, "m").test(models);
+    const module = new RegExp(`^from ([\\w.]+) import (?:\\([^)]*|[^\\n]*)\\b${base}\\b`, "m").exec(models)?.[1];
+    const text = own ? models : module && !module.startsWith(".") ? await changes.read(project.path(`${module.split(".").join("/")}.py`)) : undefined;
+    if (text !== undefined && depth < 5 && !(await countsRows(project, changes, text, base, depth + 1))) return false;
+  }
+  return true;
 }
 
 async function resolveRefs(project: GeneratorProject, changes: ChangeSet, feature: string, specs: FieldSpec[]): Promise<DjangoField[]> {
@@ -183,13 +212,17 @@ async function resolveRefs(project: GeneratorProject, changes: ChangeSet, featur
         `${spec.name}:ref(${target}) points at ${target}, but there is no ${modelsFile}. Create it first: praxiflow add resource ${target} (users means the project's user model).`,
       );
     }
-    const modelName = /^class (\w+)\(models\.Model\):/m.exec(models)?.[1];
+    const modelName = modelIn(models, target);
     if (!modelName) throw new GeneratorError("usage", `${spec.name}:ref(${target}): ${modelsFile} has no model class to reference.`);
     const migrations = await migrationsOf(changes, project.path(`${project.modulesRoot}/${target}/migrations`));
     if (!migrations.length) throw new GeneratorError("usage", `${spec.name}:ref(${target}): ${target} has no migrations yet; run its migration first.`);
+    // An app that was adopted may be called something else than its folder.
+    const label = /^\s+label\s*=\s*["'](\w+)["']/m.exec((await changes.read(project.path(`${project.modulesRoot}/${target}/apps.py`))) ?? "")?.[1];
     const ref: DjangoRef = {
       kind: "resource",
-      app: target,
+      app: label ?? target,
+      folder: target,
+      counts: await countsRows(project, changes, models, modelName),
       model: modelName,
       migration: migrations[migrations.length - 1],
       field: attribute,
@@ -208,7 +241,7 @@ async function resolveRefs(project: GeneratorProject, changes: ChangeSet, featur
 
 export async function generateDjangoResource(project: GeneratorProject, name: string, options: DjangoGeneratorOptions & { fields?: string }): Promise<GeneratorResult> {
   const feature = checkFeatureName(name);
-  const changes = new ChangeSet(project.root, project.served);
+  const changes = changesFor(project);
   const moduleDir = `${project.modulesRoot}/${feature}`;
   if (project.features.includes(feature)) {
     throw alreadyExists(project.path(moduleDir), `A resource is generated once; add a route to it with: praxiflow add endpoint ${feature} <METHOD> <path>.`);
@@ -242,7 +275,7 @@ export async function generateDjangoResource(project: GeneratorProject, name: st
   await changes.create(file("urls.py"), renderUrls(model));
   await changes.create(file("tests/__init__.py"), "");
   await changes.create(file(`tests/test_${feature}.py`), renderUnitTest(model));
-  await changes.create(file(`tests/test_${feature}_api.py`), renderIntegrationTest(model));
+  await changes.create(file(`tests/test_${feature}_api.py`), renderIntegrationTest(model, /^AUTH_USER_MODEL\s*=/m.test(settingsText)));
 
   const notes: string[] = [];
   await recordFeature(changes, project, feature, notes);
@@ -281,7 +314,7 @@ export async function generateDjangoEndpoint(project: GeneratorProject, module: 
       `There is no module ${feature} in ${project.path(project.modulesRoot)}${project.features.length ? ` (modules: ${project.features.join(", ")})` : ""}. Create it with: praxiflow add resource ${feature}`,
     );
   }
-  const changes = new ChangeSet(project.root, project.served);
+  const changes = changesFor(project);
   const moduleDir = `${project.modulesRoot}/${feature}`;
   const file = (name: string) => project.path(`${moduleDir}/${name}`);
   const op = operationName(route);
@@ -382,7 +415,7 @@ function crontab(schedule: string): string {
 export async function generateDjangoJob(project: GeneratorProject, module: string, name: string, schedule: string | undefined, options: DjangoGeneratorOptions): Promise<GeneratorResult> {
   const feature = checkFeatureName(module, "module");
   const job = checkJobName(name);
-  const changes = new ChangeSet(project.root, project.served);
+  const changes = changesFor(project);
   const file = (relative: string) => project.path(`${project.modulesRoot}/${feature}/${relative}`);
   if (!project.features.includes(feature)) {
     throw new GeneratorError(
@@ -447,7 +480,7 @@ export async function generateDjangoJob(project: GeneratorProject, module: strin
 
 export async function generateDjangoMigration(project: GeneratorProject, name: string, options: DjangoGeneratorOptions): Promise<GeneratorResult> {
   const migration = checkMigrationName(name);
-  const changes = new ChangeSet(project.root, project.served);
+  const changes = changesFor(project);
   const folder = project.path(CORE_MIGRATIONS);
   const existing = await migrationsOf(changes, folder);
   const reused = existing.find((item) => item.replace(/^\d{4}_/, "") === migration);

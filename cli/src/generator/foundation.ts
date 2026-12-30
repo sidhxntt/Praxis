@@ -23,9 +23,10 @@ import {
 } from "../foundation";
 import { withAdoptedFunctions } from "../foundation/adopted";
 import { withMigrationTool } from "../foundation/model";
-import { adoptedOn, apiShapeOf, canonicalArchitectureRecord, FEATURE_NAME } from "../foundation/record";
+import { forPythonTool, PythonTool } from "../foundation/pythonTool";
+import { adoptedOn, apiShapeOf, canonicalArchitectureRecord, FEATURE_NAME, withPythonTool } from "../foundation/record";
 import { AdoptedOn, AdoptedSupabase, backendKind, RecordedShape } from "../foundation/types";
-import { createPathMatcher } from "../lifecycle/tree";
+import { createPathMatcher, readTree } from "../lifecycle/tree";
 
 /**
  * foundation.core (spec 10.1, 10.5, 10.6): the architecture record and every
@@ -89,7 +90,7 @@ export async function writeFoundation(staging: string, config: PraxisConfig, opt
   const record = canonicalArchitectureRecord({
     ...(composed.architecture === "serverless" && composed.platform === "convex" && adopted.convex
       ? await withAdoptedFunctions(composed, adopted.convex, features, (folder) => hasFile(options.projectRoot!, folder, composed.moduleRules.publicEntry))
-      : composed),
+      : withPythonTool(composed, shape.pythonTool)),
     ...(composed.architecture === "server" ? shape : shape.folder ? { folder: shape.folder } : {}),
     ...(adopted.supabase ? { adopted: adopted.supabase } : {}),
     // Supabase has no check that reads it.
@@ -123,11 +124,21 @@ export async function writeFoundation(staging: string, config: PraxisConfig, opt
     await writeFile(target, contents);
   }
   await appendReadmeSection(staging, config, foundationReadmeSection(record), options.praxisVersion);
+  if (shape.pythonTool === "uv") await rewriteForPythonTool(staging, shape.pythonTool);
   return record;
 }
 
 const hasFile = (...parts: Array<string | null>): Promise<boolean> =>
   readFile(path.join(...parts.map((part) => part ?? ""))).then(() => true, () => false);
+
+/** The templates are written for PDM: every file of a project with another tool names that one. */
+async function rewriteForPythonTool(staging: string, tool: PythonTool): Promise<void> {
+  for (const [file, { contents }] of await readTree(staging)) {
+    const text = contents.toString("utf8");
+    const written = forPythonTool(text, tool, file);
+    if (written !== text) await writeFile(path.join(staging, ...file.split("/")), written);
+  }
+}
 
 /**
  * The architecture record of the project in `staging`. Express keeps its
@@ -228,6 +239,16 @@ export interface DiscoveredFeatures {
   ignored: string[];
 }
 
+/** Python keeps a cache beside the code, which stays behind when Git takes the code away: such a folder is no feature. */
+export async function onlyPythonCache(folder: string): Promise<boolean> {
+  let cached = false;
+  for (const entry of await readdir(folder, { withFileTypes: true }).catch(() => [])) {
+    if (entry.name !== "__pycache__" && !(entry.isDirectory() && (await onlyPythonCache(path.join(folder, entry.name))))) return false;
+    cached = true;
+  }
+  return cached;
+}
+
 /**
  * The feature folders of a backend: the folders directly under
  * `rules.root` (relative to `backendDirectory`), minus `rules.exclude`,
@@ -252,7 +273,9 @@ export async function discoverFeatures(
   const ignored: string[] = [];
   for (const entry of entries) {
     if (!entry.isDirectory() || rules.exclude.includes(entry.name)) continue;
-    if (FEATURE_FOLDER_NAME.test(entry.name) || (adopted && entry.name in adopted.functions)) features.push(entry.name);
+    if (FEATURE_FOLDER_NAME.test(entry.name) || (adopted && entry.name in adopted.functions)) {
+      if (!(await onlyPythonCache(path.join(backendDirectory, ...rules.root.split("/").filter(Boolean), entry.name)))) features.push(entry.name);
+    }
     else if (!entry.name.startsWith(".") && !entry.name.startsWith("_")) ignored.push(entry.name);
   }
   return { features: features.sort(), ignored: ignored.sort() };
