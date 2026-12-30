@@ -82,6 +82,12 @@ export interface ArchitectureRecordBase {
   $schema: string;
   architectureVersion: 1;
   praxisVersion: string;
+  /**
+   * The Praxis version the project had before praxiflow upgrade, when that is
+   * older than a check that would fail code nothing reported before: the check
+   * only warns then. Upgrade writes it; remove it to have the check fail.
+   */
+  upgradedFrom?: string;
   language: Language;
   packageManager: NodePackageManager;
   /** Folder of the backend relative to the project root ("" for the root). Every other path is relative to it. */
@@ -145,8 +151,8 @@ export interface ServerArchitectureRecord extends ArchitectureRecordBase {
   folder?: string;
 }
 
-/** What a record says about a project Praxis did not lay out. */
-export type RecordedShape = Pick<ServerArchitectureRecord, "apiPrefix" | "runtime" | "folder">;
+/** What a record says that the configuration does not: how a project Praxis did not lay out is shaped, and what it was upgraded from. */
+export type RecordedShape = Pick<ServerArchitectureRecord, "apiPrefix" | "runtime" | "folder" | "upgradedFrom">;
 
 export interface ServerlessArchitectureRecord extends ArchitectureRecordBase {
   architecture: "serverless";
@@ -155,7 +161,8 @@ export interface ServerlessArchitectureRecord extends ArchitectureRecordBase {
 
 export type ArchitectureRecord = ServerArchitectureRecord | ServerlessArchitectureRecord;
 
-export type FindingSeverity = "error" | "warning";
+/** info is a note: it never fails anything, also not with --strict. */
+export type FindingSeverity = "error" | "warning" | "info";
 
 /** One problem an architecture check found (spec 10.3). */
 export interface Finding {

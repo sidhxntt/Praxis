@@ -217,6 +217,7 @@ const recordFields = {
   $schema: z.string(),
   architectureVersion: z.literal(ARCHITECTURE_VERSION),
   praxisVersion: z.string().regex(VERSION),
+  upgradedFrom: z.string().regex(VERSION).optional(),
   language: z.enum(["typescript", "python", "go"]),
   packageManager: z.enum(NODE_PACKAGE_MANAGERS),
   root: relativePath,
@@ -301,16 +302,18 @@ export const architectureRecordSchema = z
     });
   });
 
-/** What a record says about a project Praxis did not lay out, for the foundation composed beside it; nothing when it is absent or malformed. */
+/** What a record says that the configuration does not (RecordedShape), for the foundation composed beside it; nothing when it is absent or malformed. */
 export function apiShapeOf(value: unknown): RecordedShape {
   const raw = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const prefix = apiPrefixSchema.safeParse(raw.apiPrefix);
   const runtime = runtimeSchema.safeParse(raw.runtime);
   const folder = folderSchema.safeParse(raw.folder);
+  const upgradedFrom = recordFields.upgradedFrom.safeParse(raw.upgradedFrom);
   return {
     ...(prefix.success ? { apiPrefix: prefix.data } : {}),
     ...(runtime.success ? { runtime: runtime.data } : {}),
     ...(folder.success && raw.folder !== undefined ? { folder: folder.data } : {}),
+    ...(upgradedFrom.success && raw.upgradedFrom !== undefined ? { upgradedFrom: upgradedFrom.data } : {}),
   };
 }
 
@@ -344,6 +347,7 @@ const TOP_KEYS = [
   "$schema",
   "architectureVersion",
   "praxisVersion",
+  "upgradedFrom",
   "architecture",
   "stack",
   "platform",

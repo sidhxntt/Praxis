@@ -13,6 +13,7 @@ import {
   renderFolderNotes,
   renderFoundationDocs,
   SERVERLESS_LAYOUT_STATEMENT,
+  STACK_DESCRIPTORS,
 } from "../../src/foundation";
 import { DECISION, INPUTS, KINDS, recordFor } from "./fixtures";
 
@@ -95,6 +96,29 @@ describe("full-stack paths", () => {
     expect(record.frontend).toBe("frontend");
     expect(["2.0.0", "2.5.1", "2.5.2", "2.6.0", "3.0.0"].map((version) => says(version))).toEqual([false, false, true, true, true]);
     expect(says("2.6.0", null)).toBe(false);
+  });
+});
+
+describe("rules a check enforces, and guidance", () => {
+  const rulesOf = (text: string, heading: string) => text.split(`## ${heading}\n`)[1].split("\n## ")[0];
+  const at = (kind: (typeof KINDS)[number], praxisVersion: string) => ({ ...recordFor(kind), praxisVersion });
+  const GUIDANCE = "Guidance: no check enforces these in full, so keep to them yourself:";
+
+  it.each(KINDS)("%s: AGENTS.md and ARCHITECTURE.md tell the two apart, and keep every rule", (kind) => {
+    const record = at(kind, "2.6.1");
+    const [checked, guidance] = rulesOf(renderAgentsMd(record), "Rules").split(GUIDANCE);
+    expect(checked).toContain("A check fails when one of these is broken:");
+    expect(checked).toContain("Every feature has a test");
+    const { rules, checkedRules } = STACK_DESCRIPTORS[kind];
+    rules.forEach((rule, index) => expect(checkedRules.includes(index) ? checked : guidance).toContain(`- ${rule}`));
+    expect(rulesOf(renderArchitectureMd(record), "Stack conventions")).toContain(`${GUIDANCE}${guidance.trimEnd()}`);
+  });
+
+  it("names what doctor --architecture finds from the release that finds it, and leaves older files as they are", () => {
+    const says = (kind: (typeof KINDS)[number], version: string) => /also when it is passed in as an argument/.test(renderAgentsMd(at(kind, version)));
+    expect(KINDS.map((kind) => says(kind, "2.6.1"))).toEqual([true, true, true, false, false]);
+    expect(KINDS.map((kind) => says(kind, "2.6.0"))).toEqual([false, false, false, false, false]);
+    for (const kind of KINDS) expect(renderAgentsMd(at(kind, "2.6.0")) + renderArchitectureMd(at(kind, "2.6.0"))).not.toContain("Guidance:");
   });
 });
 

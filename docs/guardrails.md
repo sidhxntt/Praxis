@@ -61,12 +61,14 @@ It needs the project's dependencies installed, the stack's toolchain, and Docker
 | Backend | What fails |
 | --- | --- |
 | Express | a forbidden import between layers or features (dependency-cruiser), database access outside `repository.ts`, `process.env` outside config |
-| Django | a broken import contract (import-linter) |
-| Gin | a broken component rule (go-arch-lint) |
+| Django | a broken import contract (import-linter), a query outside `repositories.py` and `models.py` |
+| Gin | a broken component rule (go-arch-lint), a query outside `repository.go` |
 | Convex | a function without its auth marker or validators, database access outside `handler.ts`, cross-feature imports (ESLint) |
 | Supabase | a table without row level security, `verify_jwt` disagreeing with the verifier, a service-role key in frontend code (`doctor --architecture`, `verify`) |
 
-`praxiflow doctor --architecture` also checks that features have a public entry and a test, the anchors exist and, on server backends, that routes and OpenAPI agree.
+Passing the database to another file as an argument does not get around the rule on database access: `praxiflow doctor --architecture` reads the queries themselves. On Express it also checks the import rules, so it agrees with `lint:architecture`.
+
+`praxiflow doctor --architecture` also checks that features have a public entry and a test, the anchors exist and, on server backends, that routes and OpenAPI agree. It notes a function that looks copied from another feature, which never fails a check.
 
 ## CI
 

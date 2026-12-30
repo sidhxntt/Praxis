@@ -3,7 +3,7 @@
  * AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the decision
  * records. Every renderer is pure: the same record gives the same bytes.
  */
-import { DOCS_MCP_NAME, MCP_CONFIG_FILE, howToWork, mentionsAgentConfigs, mentionsHowToWork, mentionsMcpConfig, otherAgentConfigs, templateChangeSection, verifyChecksFrontend } from "../agentDocs/agentSetup";
+import { checksPassedDatabase, DOCS_MCP_NAME, MCP_CONFIG_FILE, howToWork, mentionsAgentConfigs, mentionsHowToWork, mentionsMcpConfig, otherAgentConfigs, templateChangeSection, verifyChecksFrontend } from "../agentDocs/agentSetup";
 import { designKitClaudeLines, designKitSection } from "../agentDocs/designKit";
 import { bullets, code, document, fence, list, table } from "../agentDocs/markdown";
 import {
@@ -140,7 +140,7 @@ function layersTable(record: ArchitectureRecord): string {
   );
 }
 
-/** Rules every record states, derived from its machine-readable fields. */
+/** Rules every record states, derived from its machine-readable fields. A check enforces each of them. */
 export function moduleRuleLines(record: ArchitectureRecord): string[] {
   const rules = record.moduleRules;
   const lines: string[] = [];
@@ -153,7 +153,7 @@ export function moduleRuleLines(record: ArchitectureRecord): string[] {
   } else if (rules.publicFiles.length) {
     lines.push(`Another feature is imported only through ${list(rules.publicFiles.map(code))}; never its ${either(rules.internal.map(code))}.`);
   } else {
-    lines.push("Another feature is used only through its exported API; keep repository types unexported.");
+    lines.push(`Another feature is used only through its exported API${checksPassedDatabase(record.praxisVersion) ? "" : "; keep repository types unexported"}.`);
   }
   if (rules.flow.length > 1) {
     const stages = rules.flow.map((stage) => stage.map(code).join(" / ")).join(" → ");
@@ -172,6 +172,21 @@ export function moduleRuleLines(record: ArchitectureRecord): string[] {
   return lines;
 }
 
+/** The stack's own rules, as the ones a check enforces and the ones that are guidance. */
+function stackRules(record: ArchitectureRecord): { checked: string[]; guidance: string[] } {
+  const { rules, checkedRules } = STACK_DESCRIPTORS[backendKind(record)];
+  return {
+    checked: rules.filter((_, index) => checkedRules.includes(index)),
+    guidance: [
+      ...rules.filter((_, index) => !checkedRules.includes(index)),
+      ...(backendKind(record) === "gin" ? ["Keep repository types unexported."] : []),
+    ],
+  };
+}
+
+const CHECKED = "A check fails when one of these is broken:";
+const GUIDANCE = "Guidance: no check enforces these in full, so keep to them yourself:";
+
 function contractsTable(record: ArchitectureRecord): string {
   return table(["Contract", "Path"], Object.keys(record.contracts).map((kind) => [kind, code(record.contracts[kind])]));
 }
@@ -187,9 +202,15 @@ function anchorsTable(record: ArchitectureRecord): string {
 
 function enforcementLines(record: ArchitectureRecord): string[] {
   const { enforcement } = record;
+  const newer = checksPassedDatabase(record.praxisVersion);
+  const kind = backendKind(record);
+  const adds = newer && (kind === "express" || kind === "gin") ? "checks the same imports without the tool, and adds what the tools cannot see" : "adds the checks the tools cannot do";
+  const database = newer && record.architecture === "server" && record.moduleRules.dataAccess
+    ? `the database used outside ${list(record.moduleRules.dataAccess.allowedIn.map(code))}, also when it is passed in as an argument, `
+    : "";
   return [
     `${toolWithVersions(record)} checks the layer rules; config: ${code(projectPath(record, enforcement.config))}, written from ${code(ARCHITECTURE_RECORD_FILE)}. Run ${code(enforcement.command)}.`,
-    `${code(`${praxis(record)} doctor --architecture`)} adds the checks the tools cannot do: environment reads outside config, features without a public entry or a test, missing anchors${record.architecture === "serverless" ? (backendKind(record) === "supabase" ? ", tables without row level security, verify_jwt = false functions without a verifier, the service-role key in frontend code, generated types missing a table, migrations without a header (a warning)" : ", public functions without an @praxis:auth marker, the helper it names or args and returns validators, and the database (ctx.db) outside handler.ts") : ""}, and files outside every layer (a warning).`,
+    `${code(`${praxis(record)} doctor --architecture`)} ${adds}: ${database}environment reads outside config, features without a public entry or a test, missing anchors${record.architecture === "serverless" ? (backendKind(record) === "supabase" ? ", tables without row level security, verify_jwt = false functions without a verifier, the service-role key in frontend code, generated types missing a table, migrations without a header (a warning)" : ", public functions without an @praxis:auth marker, the helper it names or args and returns validators, and the database (ctx.db) outside handler.ts") : ""}, and files outside every layer (a warning).${newer ? " It also notes a function that looks copied from another feature; that never fails." : ""}`,
     "A violation fails CI with the rule, the file, the line and the fix.",
   ];
 }
@@ -227,7 +248,9 @@ export function renderAgentsMd(record: ArchitectureRecord, options: RenderOption
       .filter(Boolean)
       .join("\n\n"),
     "## Rules",
-    bullets([...moduleRuleLines(record), ...descriptor.rules]),
+    ...(checksPassedDatabase(record.praxisVersion)
+      ? [CHECKED, bullets([...moduleRuleLines(record), ...stackRules(record).checked]), GUIDANCE, bullets(stackRules(record).guidance)]
+      : [bullets([...moduleRuleLines(record), ...descriptor.rules])]),
     "## Contracts",
     contractsTable(record),
     "## Praxis anchors",
@@ -284,9 +307,12 @@ export function renderArchitectureMd(record: ArchitectureRecord, options: Render
     `A file belongs to the first layer whose paths match it. A layer may always import its own files.\n\n${layersTable(record)}`,
     ...record.layers.map((layer) => layerSection(record, layer)),
     "## Dependency rules",
+    checksPassedDatabase(record.praxisVersion) && CHECKED,
     moduleRuleLines(record).map((rule, index) => `${index + 1}. ${rule}`).join("\n"),
     "## Stack conventions",
-    bullets(descriptor.rules),
+    ...(checksPassedDatabase(record.praxisVersion)
+      ? [stackRules(record).checked.length > 0 && CHECKED, stackRules(record).checked.length > 0 && bullets(stackRules(record).checked), GUIDANCE, bullets(stackRules(record).guidance)]
+      : [bullets(descriptor.rules)]),
     "## Contracts",
     contractsTable(record),
     "## Anchors",

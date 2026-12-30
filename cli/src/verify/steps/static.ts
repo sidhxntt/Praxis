@@ -343,8 +343,8 @@ export const doctorArchitectureStep: VerifyStep = {
         }],
       };
     }
-    // Errors fail the step; warnings (a file outside every layer, a feature not in the record) are notes.
-    const findings = check.findings.map((finding): Finding => ({
+    // Errors fail the step; warnings (a file outside every layer, a feature not in the record) are notes; infos are left to doctor.
+    const findings = check.findings.filter((finding) => finding.severity !== "info").map((finding): Finding => ({
       file: finding.file,
       line: finding.line,
       rule: `architecture/${finding.rule}`,

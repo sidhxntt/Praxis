@@ -7,6 +7,10 @@ import { matchesAnyGlob, normalizePath } from "./glob";
 import { backendRelative, featureForPath, importAccess, layerForPath, projectPath } from "./model";
 import { ARCHITECTURE_RECORD_FILE } from "./record";
 import { ArchitectureRecord, backendKind, Finding, ProjectFiles } from "./types";
+import { checkDuplicateFunctions, DUPLICATE_RULE } from "./duplicates";
+import { checkExpressImports, IMPORT_RULES } from "./expressImports";
+import { checkPassedDatabase, PASSED_DATABASE_RULE, passedDatabaseSeverity } from "./passedDatabase";
+import { maskSource } from "./source";
 
 export const CHECK_RULES = {
   envOutsideConfig: "env-outside-config",
@@ -21,8 +25,12 @@ export const CHECK_RULES = {
   supabaseMigrationHeader: "supabase-migration-header",
   supabaseTypesStale: "supabase-types-stale",
   convexAuthMarker: "convex-auth-marker",
-  layerImport: "layer-import",
-  dataAccess: "data-access",
+  layerImport: IMPORT_RULES.layer,
+  dataAccess: IMPORT_RULES.data,
+  moduleInternals: IMPORT_RULES.internals,
+  callOrder: IMPORT_RULES.order,
+  passedDatabase: PASSED_DATABASE_RULE,
+  duplicateFunction: DUPLICATE_RULE,
   convexDbOutsideHandler: "convex-db-outside-handler",
   convexValidators: "convex-validators",
 } as const;
@@ -716,6 +724,8 @@ export function checkGoImports(record: ArchitectureRecord, files: ProjectFiles):
  * project's dependencies.
  */
 const DATABASE_ACCESS = /\.\s*db\b|\[\s*["'`]db["'`]\s*\]|[{,]\s*db\s*[,}:=]/;
+/** What only a Convex database has, for one handed on under another name: `store.query("tasks")`, `.withIndex(...)`. */
+const DATABASE_CALL = /\.\s*(?:query|insert)\s*\(\s*["'`]|\.\s*with(?:Search)?Index\s*\(/;
 /** The two foundation stores that own the private tables. */
 const CONVEX_STORES = ["_shared/rateLimit.ts", "_shared/idempotency.ts"];
 
@@ -753,18 +763,21 @@ export function checkConvexDataAccess(record: ArchitectureRecord, files: Project
     if (inFeature && allowed.includes(name)) continue;
     if (CONVEX_STORES.includes(file.relative)) continue;
     const feature = inFeature ? file.relative.split("/")[0] : undefined;
-    codeLines(file.source).forEach((text, index) => {
-      const match = DATABASE_ACCESS.exec(text);
+    const lines = codeLines(file.source);
+    const reached = lines.some((text) => DATABASE_ACCESS.test(text));
+    (reached ? lines : maskSource(file.source, "typescript").code.split("\n")).forEach((text, index) => {
+      const match = (reached ? DATABASE_ACCESS : DATABASE_CALL).exec(text);
       if (!match) return;
+      const what = match[0].trim().replace(/\s*\(.*$/, "(...)");
       const action = name === "actions.ts" || /\b(?:httpAction|internalAction|action)\s*\(/.test(file.source);
       findings.push({
         file: file.path,
         line: index + 1,
         rule: CHECK_RULES.convexDbOutsideHandler,
-        severity: "error",
+        severity: reached ? "error" : passedDatabaseSeverity(record),
         message: action
-          ? `${file.path} reaches the database (${match[0].trim()}) in an action or HTTP action, which has no transaction and must not use ctx.db.`
-          : `${file.path} reaches the database (${match[0].trim()}) outside ${feature ? `${feature}/handler.ts` : "a feature's handler.ts"}.`,
+          ? `${file.path} reaches the database (${what}) in an action or HTTP action, which has no transaction and must not use ctx.db.`
+          : `${file.path} reaches the database (${what}) outside ${feature ? `${feature}/handler.ts` : "a feature's handler.ts"}.`,
         fix: action
           ? `Move the read or write into ${feature ?? "<feature>"}/handler.ts, expose it as an internal query or mutation in ${feature ?? "<feature>"}/internal.ts, and call that with ctx.runQuery / ctx.runMutation.`
           : `Move the database code into ${feature ?? "<feature>"}/handler.ts and call that function from here; handler.ts is the only file that uses ctx.db.`,
@@ -821,8 +834,11 @@ export function runArchitectureChecks(record: ArchitectureRecord, files: Project
     ...checkSupabaseTypes(record, map),
     ...checkConvexAuthMarkers(record, map),
     ...checkGoImports(record, map),
+    ...checkExpressImports(record, map),
+    ...checkPassedDatabase(record, map),
     ...checkConvexDataAccess(record, map),
     ...checkConvexValidators(record, map),
+    ...checkDuplicateFunctions(record, map),
   ];
   return findings.sort(compareFindings);
 }

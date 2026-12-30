@@ -72,6 +72,8 @@ export interface StackDescriptor {
   tree: string[];
   /** Stack-specific rules for AGENTS.md and ARCHITECTURE.md. */
   rules: string[];
+  /** Which of `rules`, by position, a check enforces (verify, doctor or the generated CI). The others are guidance, some checked in part. */
+  checkedRules: number[];
 }
 
 export interface CapabilityAdditions {
@@ -282,6 +284,7 @@ const EXPRESS: StackDescriptor = {
     "Register adapters with the lifecycle in src/platform/lifecycle.ts; never connect a client at import time.",
     "Tests import the app with START_SERVER=false and need no running services for unit tests.",
   ],
+  checkedRules: [],
 };
 
 const DJANGO: StackDescriptor = {
@@ -438,6 +441,7 @@ const DJANGO: StackDescriptor = {
     "pdm.lock is committed: dependencies install exactly as pdm.lock pins them (pdm install --check, in the image and in CI); after changing pyproject.toml, run `pdm lock` and commit both files.",
     "Views are transport only (parse with serializers, call the service, map the result); permission and domain policy live in services, data access in repositories.",
   ],
+  checkedRules: [1, 2, 3],
 };
 
 /** Tools the Gin commands run with `go run <module>@<version>`, so nothing needs installing. */
@@ -604,6 +608,7 @@ const GIN: StackDescriptor = {
     "Register adapters with the lifecycle (internal/platform/lifecycle); never connect a client in a constructor or at package init.",
     "Every schema change is a new file in db/migrations (praxiflow add migration); cmd/migrate applies it, never the API.",
   ],
+  checkedRules: [],
 };
 
 const CONVEX: StackDescriptor = {
@@ -771,6 +776,7 @@ const CONVEX: StackDescriptor = {
     "Derived rows are written by the same mutation; actions change state only through internal mutations.",
     "Every table has an index for every query path; no unindexed .filter scans.",
   ],
+  checkedRules: [0, 1, 3],
 };
 
 const SUPABASE: StackDescriptor = {
@@ -930,6 +936,7 @@ const SUPABASE: StackDescriptor = {
     "Never reference the service-role key in frontend code.",
     "Deploy order is fixed: secrets → migrations (supabase db push) → functions.",
   ],
+  checkedRules: [1, 2, 3],
 };
 
 export const STACK_DESCRIPTORS: Readonly<Record<BackendKind, StackDescriptor>> = {

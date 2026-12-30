@@ -5,6 +5,7 @@ import { ArchitectureRecord, parseArchitectureRecord } from "../../src/foundatio
 import { checkOpenApiRoutes, describedOperations, expressRoutes, readProjectFiles } from "../../src/lifecycle/architecture";
 import { runLifecycleCommand } from "../../src/lifecycle/cli";
 import { DoctorFinding, formatDoctorReport, runDoctor } from "../../src/lifecycle/doctor";
+import { doctorArchitectureStep } from "../../src/verify/steps/static";
 import { cleanupScratch, flowConfig, generate, proConfig, VERSION, generateWithoutArchitectureRecord } from "./helpers";
 
 afterEach(cleanupScratch);
@@ -64,6 +65,19 @@ describe("praxiflow doctor --architecture", () => {
     const report = await doctor(project);
     expect(report.findings).toEqual([]);
     expect(report.ok).toBe(true);
+  });
+
+  it("notes a copied function and fails nothing for it: not with --strict, and not verify", async () => {
+    const project = await generate(expressWithAuth());
+    const clean = "export function clean(value: string): string {\n  const text = value.trim().toLowerCase();\n  if (!text) throw new Error(\"empty\");\n  return text.replace(/[^a-z0-9]+/g, \"-\").replace(/^-|-$/g, \"\");\n}\n";
+    await write(project, "src/platform/clean.ts", clean);
+    await write(project, "src/modules/auth/clean.ts", clean);
+    const report = await doctor(project, { strict: true });
+    expect(report.ok).toBe(true);
+    expect(architecture(report.findings)).toEqual([{ severity: "info", file: "src/modules/auth/clean.ts", line: 1, rule: "duplicate-function" }]);
+    expect(formatDoctorReport(report)).toContain("INFO  [duplicate-function] src/modules/auth/clean.ts:1 ");
+    const step = await doctorArchitectureStep.run({ project: { root: project } } as never);
+    expect(step).toEqual({ ok: true, findings: [] });
   });
 
   it("notes a project without an architecture record and checks nothing", async () => {

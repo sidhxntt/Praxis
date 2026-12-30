@@ -165,6 +165,8 @@ export async function composeFoundation(
      * folders (what praxiflow sync records) are kept.
      */
     projectRoot?: string;
+    /** praxiflow upgrade: the version the architecture record names as upgradedFrom. */
+    upgradedFrom?: string;
   } = {},
 ): Promise<Foundation> {
   const parent = await mkdtemp(path.join(os.tmpdir(), "praxis-foundation-"));
@@ -189,6 +191,7 @@ export async function composeFoundation(
         decisionDate,
         features,
         projectRoot: options.projectRoot,
+        upgradedFrom: options.upgradedFrom,
       }),
     });
     return {

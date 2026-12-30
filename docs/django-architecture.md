@@ -63,7 +63,7 @@ The composition root wires everything: settings choose the apps, the middleware 
 
 `praxis.architecture.json` holds the layers; foundation.core writes the `[tool.importlinter]` section of `pyproject.toml` from it, and `pdm run architecture` (`lint-imports`) enforces it: one forbidden contract per layer, one protected contract per feature (its internals are importable only by itself and the composition root), the call order inside a feature (`views → services → repositories`) and the data-access rule (views never import `models`). `praxiflow sync` rewrites the section when the record changes, and `praxiflow verify` reports each broken contract as a finding with the file, the line, the contract and its fix.
 
-Only `config/**`, `core/config.py` and `manage.py` read the environment. Settings are the typed configuration: adapters read `django.conf.settings` (`APP_CONFIG` and the values settings derive from it), never `os.environ`. `praxiflow doctor --architecture` checks this, and that every feature has a public entry and a test.
+Only `config/**`, `core/config.py` and `manage.py` read the environment. Settings are the typed configuration: adapters read `django.conf.settings` (`APP_CONFIG` and the values settings derive from it), never `os.environ`. `praxiflow doctor --architecture` checks this, that every feature has a public entry and a test, and that a feature queries (`.objects`, `connection.cursor()`) only in `repositories.py` and `models.py`, however it got the model.
 
 ## Configuration
 

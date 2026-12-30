@@ -252,6 +252,7 @@ export async function finishStaging(
     decisionDate?: string;
     features?: readonly string[];
     projectRoot?: string;
+    upgradedFrom?: string;
   },
 ): Promise<void> {
   await writeCheckovConfig(staging, config);

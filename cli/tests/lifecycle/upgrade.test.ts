@@ -360,3 +360,42 @@ describe("praxiflow upgrade on the command line", () => {
     expect(JSON.parse(failed.text)).toMatchObject({ ok: false, error: { code: "project_not_found" } });
   });
 });
+
+describe("praxiflow upgrade across the release that finds a passed-in database", () => {
+  const RULE = "database-outside-repository";
+  const record = async (project: string) => JSON.parse(await readFile(path.join(project, "praxis.architecture.json"), "utf8")) as { praxisVersion: string; upgradedFrom?: string };
+  const report = async (project: string, praxisVersion: string) => {
+    const doctor = await runDoctor({ cwd: project, praxisVersion, architecture: true });
+    return { ok: doctor.ok, severities: doctor.findings.filter((finding) => finding.rule === RULE).map((finding) => finding.severity), codes: doctor.findings.map((finding) => finding.code) };
+  };
+  async function withPassedDatabase(praxisVersion: string): Promise<string> {
+    const project = await generateProject({ ...flowConfig({ name: "shop" }), installDependencies: false, initializeGit: false }, { cwd: await scratch(), praxisVersion });
+    await mkdir(path.join(project, "src/modules/orders"), { recursive: true });
+    await writeFile(path.join(project, "src/modules/orders/index.ts"), "export const list = (db: { $queryRaw: unknown }) => db.$queryRaw;\n");
+    await writeFile(path.join(project, "src/modules/orders/orders.test.ts"), "export {};\n");
+    return project;
+  }
+
+  it("keeps it a warning in the upgraded project, so its CI does not fail, until upgradedFrom is removed", async () => {
+    const project = await withPassedDatabase("2.6.0");
+    const upgraded = await runUpgrade({ cwd: project, praxisVersion: "2.7.0" });
+    expect(upgraded.notes.join("\n")).toContain("upgradedFrom");
+    expect(await record(project)).toMatchObject({ praxisVersion: "2.7.0", upgradedFrom: "2.6.0" });
+    const doctor = await report(project, "2.7.0");
+    expect(doctor.severities).toEqual(["warning"]);
+    // The field is the project's own: neither doctor nor a second upgrade calls it drift.
+    expect((await runUpgrade({ cwd: project, praxisVersion: "2.7.0", dryRun: true })).applied).toEqual([]);
+    await runUpgrade({ cwd: project, praxisVersion: "2.8.0" });
+    expect(await record(project)).toMatchObject({ praxisVersion: "2.8.0", upgradedFrom: "2.6.0" });
+
+    const { upgradedFrom: _, ...rest } = await record(project);
+    await writeFile(path.join(project, "praxis.architecture.json"), `${JSON.stringify(rest, null, 2)}\n`);
+    expect((await report(project, "2.8.0")).severities).toEqual(["error"]);
+  });
+
+  it("is an error in a project the release generated, which has no such field", async () => {
+    const project = await withPassedDatabase("2.7.0");
+    expect(await record(project)).not.toHaveProperty("upgradedFrom");
+    expect(await report(project, "2.7.0")).toMatchObject({ ok: false, severities: ["error"] });
+  });
+});
