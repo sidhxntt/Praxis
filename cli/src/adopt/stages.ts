@@ -14,7 +14,8 @@ import type { Finding } from "../verify/types";
 import { ADOPTION_FILE, Detected, git } from "./detect";
 import type { FoundationPlan } from "./foundation";
 import { DECISIONS_DIRECTORY } from "../foundation";
-import { anchorFindings, apiPrefixFor, ChangedCommand, excludeFindings, handOver, tryGenerators, verifyCopy } from "./handover";
+import { anchorFindings, apiPrefixFor, ChangedCommand, excludeFindings, handOver, movedLogic, tryGenerators, verifyCopy } from "./handover";
+import type { LogicReport } from "./logic";
 import { routeOf } from "./routes";
 import {
   acceptedLine, acceptedSchema, answerFindings, AnswerRecord, ANSWERS_FILE, askPaths, compareAnswers, Observation, observe, parseAnswers, recordAnswers, unusedAccepted,
@@ -156,6 +157,8 @@ export interface StageResult {
   records: Map<string, TreeFile>;
   /** Stage 1: what the old code answers. */
   answers?: AnswerRecord;
+  /** Stages 3 and 4, once they pass: what differs from the old code. For reading; it stops nothing. */
+  logic?: LogicReport;
 }
 
 export interface StageOptions {
@@ -192,14 +195,17 @@ export async function checkStage(root: string, state: AdoptionState, packageMana
     if (result.findings.length || state.stage === "behaviour" || state.stage === "foundation") return;
     const copy = sandbox.directory;
     if (state.stage === "move") {
+      progress("Comparing the functions with the old code");
+      result.logic = await movedLogic(root, state, options.plan.tree);
       progress("Checking the copy as a Praxis project");
-      result.records = await handOver(copy, state, options.templatesRoot, await changedCommands(root, state));
+      result.records = await handOver(copy, state, options.templatesRoot, await changedCommands(root, state), result.logic);
       result.findings = [...(await anchorFindings(copy)), ...ownFormat(await verifyCopy(copy, true, progress), result.records)];
     } else {
       await rm(path.join(copy, ANSWERS_FILE), { force: true });
       progress("Running praxiflow verify in full");
       result.findings = await verifyCopy(copy, false, progress);
       if (result.findings.length === 0) result.findings = await tryGenerators(copy, progress);
+      if (result.findings.length === 0) result.logic = await movedLogic(root, state, options.plan.tree);
     }
   });
   return result;
@@ -213,10 +219,22 @@ async function recordedAnswers(root: string, state: AdoptionState, findings: Fin
   return undefined;
 }
 
+async function decisions(root: string): Promise<{ files: string[]; text: string }> {
+  const files = git(root, "ls-files", "-z", "--", DECISIONS_DIRECTORY).output.split("\0").filter(Boolean);
+  return { files, text: (await Promise.all(files.map((file) => readFile(path.join(root, file), "utf8").catch(() => "")))).join("\n") };
+}
+
+/** Code that differs from the old and is not in the decision record: it changed after that was written, or its entry was taken out. */
+export async function unrecordedLogic(root: string, logic: LogicReport): Promise<LogicReport["functions"]> {
+  const { text } = await decisions(root);
+  return logic.functions
+    .map((item) => ({ ...item, differences: item.differences.filter(({ before, after }) => [before, after].some((code) => code !== null && !text.includes(code))) }))
+    .filter((item) => item.differences.length > 0);
+}
+
 /** Changes that were accepted after the decision record was written, and are not in it. */
 async function undecided(root: string, state: AdoptionState): Promise<Finding[]> {
-  const files = git(root, "ls-files", "-z", "--", DECISIONS_DIRECTORY).output.split("\0").filter(Boolean);
-  const text = (await Promise.all(files.map((file) => readFile(path.join(root, file), "utf8").catch(() => "")))).join("\n");
+  const { files, text } = await decisions(root);
   const missing = (state.accepted ?? []).filter((item) => item.what.some((what) => !text.includes(`\`${what}\``)));
   if (missing.length === 0) return [];
   return [finding("accepted-undecided", "The adoption's decision record does not have every change that was accepted.", `Add under "Answers that changed":\n${missing.map((item) => `- ${acceptedLine(item)}`).join("\n")}`, files.find((file) => file.endsWith("-adopt-praxis.md")) ?? DECISIONS_DIRECTORY)];

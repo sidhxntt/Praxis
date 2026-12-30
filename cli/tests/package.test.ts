@@ -109,11 +109,13 @@ describe("published package contents", () => {
   // and 34 kB of code and text, so 1,731 files and 15,857,000 bytes were used. Keeping an
   // adopted API's answers what they were (dist/adopt/answers.js) is one more module and 43 kB
   // of code and text: 1,732 files and 15,900,000 bytes. Adopting a backend
-  // in a folder is 20 kB more, in the same files. The packed size, which is what people
-  // download, stays inside its budget.
+  // in a folder is 20 kB more, in the same files. Comparing the business logic with the old
+  // code (dist/adopt/logic.js and logicTypescript.js) is two modules and 80 kB of code and
+  // text, without a dependency: 1,734 files and 16,008,000 bytes. The packed size, which is
+  // what people download, stays inside its budget.
   const PACKED_BUDGET = 8_260_000;
-  const UNPACKED_BUDGET = 15_930_000;
-  const ENTRY_BUDGET = 1_732;
+  const UNPACKED_BUDGET = 16_010_000;
+  const ENTRY_BUDGET = 1_734;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();

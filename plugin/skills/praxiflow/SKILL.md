@@ -122,6 +122,8 @@ When the user wants their existing Express backend on the Praxis architecture, c
 Rules for it:
 
 - The user must see the whole list of routes in stage 1 and say what is missing. A route that is not listed is not checked.
+- Move files, split them, and correct imports and wiring as much as the layers need. Do not change business logic: no condition, calculation, query or message, and not the order in which things happen. When something looks like a bug or unsafe, leave it as it is and tell the user.
+- When stage 3 passes, `logic` compares every function with the old code. Show the user the whole list: for each entry, what differs and why. Put back what the move did not need, and write the reason beside the rest in the decision record. It is a list to read, not a check that fails: do not leave an entry out because the tests pass.
 - Record what the API does, not what it should do. If you find a bug or a security hole, tell the user and leave it: fixing it is a later change.
 - After stage 1 never edit `test/behaviour`. A failing test means the code changed behaviour.
 - `adopt/answer-changed` and `adopt/path-matching` mean an answer is not what the old code gave. Correct the code. Only when the user wants the change, add it to `accepted` in `praxis.adoption.json` with their reason.

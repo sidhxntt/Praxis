@@ -115,6 +115,7 @@ Before the release is announced, the owner tries it on one real repository.
 - **Stages 3 and 4 are judged by the real commands.** The records are written to the copy first, and `verify`, `doctor` and the generators run there. Every finding counts, notes included. The records reach the project when stage 3 passes, so stage 4 is the first in which the project is a Praxis project.
 - **`.npmrc` is on the exclude list from the start**: its `engine-strict` would fail an install on a host with another npm.
 - **An address built from `DB_HOST` and the like is refused**, because Praxis's configuration and `verify` read one address.
+- **Moving code is the work; changing business logic is not.** The owner's rule: files may move and split, but no condition, calculation, query, message or order of effects changes, and what looks like a bug is told, not corrected. Tests show only what they ask about, so when stage 3 passes `adopt` also compares every function with the start commit and lists what is gone, changed or new. The list is for the person to read and stops nothing, because splitting a handler changes code by necessity. It is kept in the decision record. The package has no parser at run time, and none was added: the reader works on tokens and brackets.
 - The behaviour tests must be left out of the formatter, or the project's own format script changes them.
 
 ## Out of scope

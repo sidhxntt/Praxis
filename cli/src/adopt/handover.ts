@@ -1,5 +1,5 @@
 import { existsSync, realpathSync } from "node:fs";
-import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { FeatureStep } from "../cli/feature";
@@ -17,9 +17,12 @@ import { createPathMatcher, Tree, TreeFile } from "../lifecycle/tree";
 import { loadVerifyProject } from "../verify/project";
 import { runVerify } from "../verify/runner";
 import type { Finding } from "../verify/types";
-import { ADOPTION_FILE, defaultBranch, Detected } from "./detect";
+import { ADOPTION_FILE, defaultBranch, Detected, git } from "./detect";
 import { acceptedLine, ANSWERS_FILE } from "./answers";
 import { composeServed, isRecordFile, MIGRATION } from "./foundation";
+import { CodeUnit, compareLogic, logicMarkdown, LogicReport, logicSummary } from "./logic";
+import { readTypescript } from "./logicTypescript";
+import { findRoutes } from "./routes";
 import type { AdoptionState } from "./stages";
 
 /*
@@ -149,13 +152,13 @@ export function apiPrefixFor(routes: ReadonlyArray<{ path: string }>): string {
  * files count as edited and no later upgrade overwrites them. Returns what it
  * wrote, for the project itself.
  */
-export async function handOver(copy: string, state: AdoptionState, templatesRoot?: string, commands: readonly ChangedCommand[] = []): Promise<Map<string, TreeFile>> {
+export async function handOver(copy: string, state: AdoptionState, templatesRoot?: string, commands: readonly ChangedCommand[] = [], logic?: LogicReport): Promise<Map<string, TreeFile>> {
   const written = new Map<string, TreeFile>();
   const text = (contents: string): TreeFile => ({ contents: Buffer.from(contents), executable: false });
   for (const file of [ADOPTION_FILE, ANSWERS_FILE]) await rm(path.join(copy, file), { force: true });
   const numbers = Object.keys(await recordedDecisions(copy)).map((file) => Number(/(\d{4})-[^/]*$/.exec(file)?.[1] ?? 0));
   const decision = `${DECISIONS_DIRECTORY}/${String(Math.max(1, ...numbers) + 1).padStart(4, "0")}-adopt-praxis.md`;
-  written.set(decision, text(decisionRecord(decision, state, commands)));
+  written.set(decision, text(decisionRecord(decision, state, commands, logic)));
   await writeTree(copy, written);
 
   const tree = await composeServed(configOf(state), state, copy, templatesRoot);
@@ -170,6 +173,49 @@ export async function handOver(copy: string, state: AdoptionState, templatesRoot
   written.set(CONFIG_FILE, text(`${JSON.stringify({ ...record, fingerprints: fingerprintsDigest(fingerprints) }, null, 2)}\n`));
   await writeTree(copy, written);
   return written;
+}
+
+/* ------------------------------------------------------ business logic */
+
+/** The application's own TypeScript: no tests, settings or generated clients. */
+const isApplicationCode = (file: string) => /\.[cm]?ts$/.test(file) && !/\.d\.[cm]?ts$|(^|\/)(tests?|__tests__|__mocks__|generated)\/|\.(test|spec|config)\./.test(file);
+const GENERATED = /@generated|do not (edit|modify)|(file|code) (is|was) (auto-?|automatically )?generated/i;
+
+/** Compares the code the adoption started from with the committed code now (logic.ts). `foundation` is what Praxis writes itself. */
+export async function movedLogic(root: string, state: Pick<AdoptionState, "startCommit" | "apiPrefix">, foundation: Tree): Promise<LogicReport> {
+  const names = (output: string) => output.split("\0").filter(isApplicationCode).sort();
+  const before = new Map(names(git(root, "ls-tree", "-r", "-z", "--name-only", state.startCommit).output).map((file) => [file, git(root, "show", `${state.startCommit}:./${file}`).output]));
+  const after = new Map(await Promise.all(names(git(root, "ls-files", "-z").output).map(async (file): Promise<[string, string]> => [file, await readFile(path.join(root, file), "utf8").catch(() => "")])));
+  const known = new Map([...foundation].filter(([file]) => isApplicationCode(file)).map(([file, { contents }]) => [file, contents.toString("utf8")]));
+  const unread = new Set<string>();
+  const read = (files: ReadonlyMap<string, string>): CodeUnit[] => [...files].flatMap(([file, text]) => {
+    if (GENERATED.test(text.slice(0, 600))) return [];
+    try {
+      return readTypescript(file, text);
+    } catch {
+      unread.add(file);
+      return [];
+    }
+  });
+  const old = read(before);
+  const now = read(after);
+  nameRoutes(old, now, findRoutes(before).routes, state.apiPrefix);
+  return compareLogic({ before: old, after: now, known: read(known), unread: [...unread] });
+}
+
+/** Gives the handler of a route the route's address, in the old code and in the new, where modules write their paths below the prefix. */
+function nameRoutes(old: readonly CodeUnit[], now: readonly CodeUnit[], routes: ReadonlyArray<{ method: string; path: string; source: string }>, prefix: string): void {
+  // The name of a parameter may change, and Express does not mind a slash at the end.
+  const address = (method: string, route: string) => `${method} ${route.replace(/:[A-Za-z_]\w*/g, ":").replace(/(.)\/$/, "$1")}`;
+  const known = new Map(routes.map((route) => [address(route.method, route.path), `${route.method} ${route.path}`]));
+  for (const unit of old) {
+    const route = unit.name ? undefined : routes.find((item) => item.source === `${unit.file}:${unit.line}`);
+    if (route) unit.route = `${route.method} ${route.path}`;
+  }
+  for (const unit of now) {
+    const [, method, route] = (!unit.name && /^(\w+) (\/.*)$/.exec(unit.label)) || [];
+    if (method) unit.route = known.get(address(method.toUpperCase(), `${prefix}${route}`)) ?? known.get(address(method.toUpperCase(), route));
+  }
 }
 
 /** Patterns that would hide what the Praxis commands work on. */
@@ -223,7 +269,7 @@ export async function tryGenerators(copy: string, progress: (text: string) => vo
 
 const commandLine = ({ name, before, after }: ChangedCommand) => `\`${name}\` ran \`${before}\`${after === null ? ", and is gone" : ` and runs \`${after}\``}.`;
 
-function decisionRecord(file: string, state: AdoptionState, commands: readonly ChangedCommand[]): string {
+function decisionRecord(file: string, state: AdoptionState, commands: readonly ChangedCommand[], logic?: LogicReport): string {
   const list = (items: readonly string[]) => items.map((item) => `- ${item}`).join("\n");
   const section = (title: string, text: string, items: readonly string[]) => (items.length ? `## ${title}\n\n${text}\n\n${list(items)}\n\n` : "");
   return `# ${Number(path.basename(file).slice(0, 4))}. Adopt the Praxis architecture
@@ -255,13 +301,29 @@ ${list([
     "The error envelope of `src/http/errors.ts` on the routes that were there before; new modules use it",
   ])}
 
-${section("Answers that changed", "The person accepted these when the project was adopted. Every other answer has the shape it had: \`praxiflow adopt\` recorded the fields, types and headers of the old code's answers and compared them.", (state.accepted ?? []).map(acceptedLine))}${section("Commands that changed", "A host that has one of the old lines itself, instead of the name of the script, must get the new one before this is deployed.", commands.map(commandLine))}${section("Tests that were left out", "These need a service that did not run during the adoption, so nothing here says whether they pass on the new code. Run them before this is merged.", (state.testsLeftOut ?? []).map((name) => `\`${name}\``))}## Reasons
+${section("Answers that changed", "The person accepted these when the project was adopted. Every other answer has the shape it had: \`praxiflow adopt\` recorded the fields, types and headers of the old code's answers and compared them.", (state.accepted ?? []).map(acceptedLine))}${section("Commands that changed", "A host that has one of the old lines itself, instead of the name of the script, must get the new one before this is deployed.", commands.map(commandLine))}${section("Tests that were left out", "These need a service that did not run during the adoption, so nothing here says whether they pass on the new code. Run them before this is merged.", (state.testsLeftOut ?? []).map((name) => `\`${name}\``))}${logicSection(logic)}## Reasons
 
 Write why the project adopts Praxis now, and what was left for later.
 `;
 }
 
+const LOGIC_SECTION = "Code to read";
+
+function logicSection(logic: LogicReport | undefined): string {
+  if (!logic?.functions.length) return "";
+  return `## ${LOGIC_SECTION}
+
+The adoption moves and splits code and does not change what it decides. \`praxiflow adopt\` compared the functions of the old code with the new. ${logicSummary(logic)} Splitting code changes it a little by necessity, so an entry is something to look at, not a mistake. Read each one, put back what nobody asked for, and write the reason beside what stays.
+
+${logicMarkdown(logic.functions)}
+
+`;
+}
+
 /* ------------------------------------------------- what the agent does next */
+
+/** The owner's rule for the whole adoption. */
+export const LOGIC_RULE = "Move files, split them, and correct imports and wiring as much as the layers need. Do not change business logic: no condition, calculation, query or message, and not the order in which things happen. When something looks like a bug or unsafe, leave it as it is and tell the person.";
 
 /** Which routes belong together: by the first part of their path under the prefix. */
 function features(state: AdoptionState): string {
@@ -294,6 +356,7 @@ export function moveSteps(state: AdoptionState, reference: string, detected?: Pi
   const elsewhere = (detected?.deployment ?? []).filter((file) => file.startsWith("../"));
   const outside = state.routes.filter((route) => state.apiPrefix && !route.path.startsWith(`${state.apiPrefix}/`)).map((route) => `${route.method} ${route.path}`);
   return [
+    { do: `The rule for this stage: ${LOGIC_RULE} When the stage passes, adopt compares every function with the old code and lists the conditions, calculations, queries, numbers and texts that are gone, changed or new.` },
     { file: reference, do: "This folder has what Praxis writes for a new project with this configuration, to read and copy from; nothing in it belongs to the project. Read AGENTS.md and ARCHITECTURE.md there first. src/modules/examples is a generated module: the shape every feature takes, with the @praxis: comments the generators need." },
     { file: "src/modules/<feature>/", do: `Move one feature at a time, and commit each: index.ts with its router factory, routes.ts (HTTP only), service.ts (rules), repository.ts (the only file that uses the database), schemas.ts, errors.ts and a test beside them. Keep every @praxis: comment of the example. By their paths, the features could be: ${features(state)}. Join or split them where the code says otherwise. A folder's name is made of lowercase letters, digits and underscores (${FEATURE_NAME.source}); ${[...RESERVED_FEATURES].slice(0, 4).join(", ")} are taken.` },
     { file: "src/modules/<feature>/routes.ts, src/http/router.ts", do: `Write each path in full below ${state.apiPrefix || "the root"}, router.get("/orders/:id", ...), and mount every module without a path of its own: router.use(createOrdersRouter(deps)). The generators add routes that way, and a module mounted under a path would serve them somewhere else. ${matchingStep(state)}` },
@@ -311,8 +374,12 @@ export function moveSteps(state: AdoptionState, reference: string, detected?: Pi
   ];
 }
 
-export function handoverSteps(state: AdoptionState, commands: readonly ChangedCommand[] = [], place?: { reference: string; detected: Pick<Detected, "deployment">; foundation: Tree }): FeatureStep[] {
+/** What the agent does with the list of changed code. */
+export const logicStep = (file: string): FeatureStep => ({ file, do: `Show the person the whole list of code to read, under "${LOGIC_SECTION}": for each entry, say in a few words what differs and why. Put back every change that the move did not need, and take its entry out. Write the reason beside each one that stays. Do not decide for the person that one does not matter.` });
+
+export function handoverSteps(state: AdoptionState, commands: readonly ChangedCommand[] = [], place?: { reference: string; detected: Pick<Detected, "deployment">; foundation: Tree }, logic?: LogicReport): FeatureStep[] {
   return [
+    ...(logic?.functions.length ? [logicStep(`${DECISIONS_DIRECTORY}/`)] : []),
     { file: `${DECISIONS_DIRECTORY}/`, do: "Complete the adoption's decision record: correct what was kept as it was, and write the reasons with the person." },
     { file: "AGENTS.md, CLAUDE.md, README.md", do: "Where the project had its own, join in what the reference folder's say about the layers, the generators and praxiflow verify. Correct the README where it names an old path or command." },
     ...(state.exclude.some((item) => item.startsWith(".github/workflows/")) ? [{ file: ".github/workflows/", do: "Add this step to the project's own CI, after its install step. It needs a PostgreSQL service and DATABASE_URL, as in the reference's ci.yml. Correct every step, and every file of your hosting, that names an old path.", code: `- run: npx --yes praxiflow@${praxisVersion()} verify --fast` }] : []),
@@ -342,10 +409,11 @@ function repositorySteps(folder: string, reference: string, { deployment }: Pick
   ];
 }
 
-export function finishedSteps(): FeatureStep[] {
+export function finishedSteps(undecided: LogicReport["functions"] = []): FeatureStep[] {
   return [
+    ...(undecided.length ? [{ file: `${DECISIONS_DIRECTORY}/`, do: `The adoption's decision record does not have these entries of the list of code to read. Show them to the person, and add under "${LOGIC_SECTION}" the ones that stay, each with the reason.`, code: logicMarkdown(undecided) }] : []),
     { do: `Commit. ${ADOPTION_FILE} and ${ANSWERS_FILE} are gone and this is a Praxis project: use praxiflow status, verify, add and explain, as AGENTS.md says.` },
-    { do: "Open the pull request. Say in it which routes only errors were recorded for, what background work and outside calls no test reaches, what is on the exclude list, and what the decision record says: answers and commands that changed, tests that were left out, and what it leaves for later. Reverting it undoes the adoption." },
+    { do: "Open the pull request. Say in it which routes only errors were recorded for, what background work and outside calls no test reaches, what is on the exclude list, and what the decision record says: code to read, answers and commands that changed, tests that were left out, and what it leaves for later. Reverting it undoes the adoption." },
     { do: "The new migration for the idempotency_keys table runs with your next deployment, the way your migrations always do." },
   ];
 }

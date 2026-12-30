@@ -15,6 +15,7 @@
         "blockers",
         "findings",
         "coverage",
+        "logic",
         "detected",
         "config",
         "changes",
@@ -144,6 +145,190 @@
               }
             }
           }
+        },
+        "logic": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "description": "next, when stage 3 or 4 passes: the functions of the code the adoption started from beside the code now. A list for a person to read, never a reason to stop.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "compared",
+                "same",
+                "moved",
+                "functions",
+                "unread"
+              ],
+              "properties": {
+                "compared": {
+                  "type": "integer",
+                  "description": "Functions of the old code."
+                },
+                "same": {
+                  "type": "integer",
+                  "description": "Of those, how many have the same code, wherever it is now."
+                },
+                "moved": {
+                  "type": "integer",
+                  "description": "How many were split, joined or connected in another way with nothing lost."
+                },
+                "functions": {
+                  "type": "array",
+                  "description": "What to read, the most important first.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "before",
+                      "after",
+                      "differences"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "The function, or the route its handler answers."
+                      },
+                      "before": {
+                        "description": "Null for code that was not there.",
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "file",
+                              "line"
+                            ],
+                            "properties": {
+                              "file": {
+                                "type": "string"
+                              },
+                              "line": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "after": {
+                        "description": "Null when no function of the new code is its successor.",
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "file",
+                              "line"
+                            ],
+                            "properties": {
+                              "file": {
+                                "type": "string"
+                              },
+                              "line": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "differences": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "kind",
+                            "before",
+                            "after",
+                            "file",
+                            "line",
+                            "elsewhere"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "enum": [
+                                "function",
+                                "condition",
+                                "calculation",
+                                "query",
+                                "field",
+                                "number",
+                                "text",
+                                "result",
+                                "order",
+                                "call"
+                              ]
+                            },
+                            "before": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "The code before; null when it is new. Long code is cut, and a text that may be a secret is not repeated."
+                            },
+                            "after": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "The code now; null when it is gone."
+                            },
+                            "file": {
+                              "type": "string",
+                              "description": "Where to look: the new code when there is some, else the old."
+                            },
+                            "line": {
+                              "type": "integer"
+                            },
+                            "elsewhere": {
+                              "description": "Where the same code still is, in a function this one does not reach.",
+                              "oneOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "file",
+                                    "line"
+                                  ],
+                                  "properties": {
+                                    "file": {
+                                      "type": "string"
+                                    },
+                                    "line": {
+                                      "type": "integer"
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "unread": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Files that could not be read, and are not compared."
+                }
+              }
+            }
+          ]
         },
         "detected": {
           "oneOf": [

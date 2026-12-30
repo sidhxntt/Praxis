@@ -16,8 +16,9 @@ import { ANSWERS_FILE, matchingOf, serializeAnswers } from "./answers";
 import { ADOPTION_FILE, Blocker, checkGit, detect, Detected, git, sameName } from "./detect";
 import { FoundationPlan, LaterFile, planFoundation } from "./foundation";
 import { apiPrefixFor, finishedSteps, handoverSteps, moveSteps, proposedExclude, referenceFolder, writeReference } from "./handover";
+import { LogicReport, logicSummary, logicText } from "./logic";
 import {
-  AdoptionState, assertNew, behaviourSteps, changedCommands, checkStage, Coverage, foundationSteps, newState, readState, serializeState, StageId, STAGES, startedWith,
+  AdoptionState, assertNew, behaviourSteps, changedCommands, checkStage, Coverage, foundationSteps, newState, readState, serializeState, StageId, STAGES, startedWith, unrecordedLogic,
 } from "./stages";
 
 /*
@@ -63,6 +64,8 @@ export interface AdoptReport {
   findings: Finding[];
   /** next, in stage 1: the answers the behaviour tests saw, by route. */
   coverage: Coverage[];
+  /** next, when stage 3 or 4 passes: the code that is not what it was, for a person to read. */
+  logic: LogicReport | null;
   /** What was read from the repository; null when its stack is refused. */
   detected: Detected | null;
   /** The configuration the project would get; null when its stack is refused. */
@@ -105,7 +108,7 @@ async function projectRoot(request: AdoptRequest, options: AdoptOptions): Promis
 }
 
 const emptyReport = (project: string): AdoptReport => ({
-  ok: false, action: "check", project, stage: null, blockers: [], findings: [], coverage: [], detected: null, config: null, changes: null, files: [], notes: [], steps: [],
+  ok: false, action: "check", project, stage: null, blockers: [], findings: [], coverage: [], logic: null, detected: null, config: null, changes: null, files: [], notes: [], steps: [],
 });
 
 /** Reads the repository and says whether it can be adopted. Writes nothing. */
@@ -184,7 +187,7 @@ async function next(root: string, options: AdoptOptions): Promise<AdoptReport> {
   const config = validateConfig(state.config);
   const plan = await planFoundation(root, config, detected, state, options.templatesRoot);
   report.config = asConfigV4(config);
-  const { findings, coverage, behaviour, records, answers } = await checkStage(root, state, detected.packageManager, { progress: options.progress, plan, templatesRoot: options.templatesRoot });
+  const { findings, coverage, behaviour, records, answers, logic } = await checkStage(root, state, detected.packageManager, { progress: options.progress, plan, templatesRoot: options.templatesRoot });
   Object.assign(report, { findings, coverage });
   if (findings.length) {
     // The folder is in the system's temporary files, which may have been cleared.
@@ -192,6 +195,8 @@ async function next(root: string, options: AdoptOptions): Promise<AdoptReport> {
     if (state.stage === "move") report.notes = [`What Praxis writes for a new project, to copy from: ${referenceFolder(root)}`];
     return report;
   }
+
+  report.logic = logic ?? null;
 
   const writes = new Map<string, TreeFile | undefined>();
   let moved: AdoptionState | undefined;
@@ -216,10 +221,10 @@ async function next(root: string, options: AdoptOptions): Promise<AdoptReport> {
       assertNew(root, records.keys());
       for (const [file, contents] of records) writes.set(file, contents);
       if (moved.folder && !existsSync(referenceFolder(root))) await writeReference(root, moved, options.templatesRoot);
-      report.steps = handoverSteps(moved, await changedCommands(root, state), { reference: referenceFolder(root), detected, foundation: plan.tree });
+      report.steps = handoverSteps(moved, await changedCommands(root, state), { reference: referenceFolder(root), detected, foundation: plan.tree }, logic);
       break;
     case "handover":
-      report.steps = finishedSteps();
+      report.steps = finishedSteps(await unrecordedLogic(root, logic!));
       writes.set(ANSWERS_FILE, undefined);
       await rm(referenceFolder(root), { recursive: true, force: true });
   }
@@ -270,6 +275,10 @@ export function formatAdopt(report: AdoptReport): string {
     lines.push(action === "start" ? "The adoption has started." : stage ? "The stage passed." : "The adoption is finished.", ...report.files.map((file) => `  ${stage || (file !== ADOPTION_FILE && file !== ANSWERS_FILE) ? "wrote" : "removed"} ${file}`));
   }
   if (report.coverage.length) lines.push("", "Answers the behaviour tests saw:", ...report.coverage.map((item) => `  ${item.method} ${item.path}: ${item.statuses.join(", ") || "none"}`));
+  if (report.logic) {
+    const { functions } = report.logic;
+    lines.push("", `The code beside the old code. ${logicSummary(report.logic)}${functions.length ? " Show the person this list:" : ""}`, ...logicText(report.logic));
+  }
   if (changes && report.ok && action === "check") {
     lines.push("", `Praxis would add ${plural(changes.files.length, "file")} that nothing runs yet:`, ...changes.files.map((file) => `  ${file}`));
     if (changes.dependencies.length) lines.push(`and to package.json: ${changes.dependencies.join(", ")}`);

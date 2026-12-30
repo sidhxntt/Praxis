@@ -74,6 +74,20 @@ Praxis adds files that nothing runs yet, the packages they need, and one migrati
 
 Your agent moves each feature into `src/modules`, and copies tests and settings from a folder Praxis writes for it. This is the long stage. `--next` lists what is left as often as you like.
 
+Your agent may move and split files as much as it needs. It must not change your business logic: no condition, calculation, query or message, and not the order in which things happen. If it finds something that looks like a bug, it leaves it and tells you.
+
+When the stage passes, Praxis compares every function with your old code, wherever it is now, and gives you a list to read:
+
+```text
+Of 84 functions, 41 have the same code and 37 were split or connected in another way with nothing lost. 6 places are left to read.
+
+POST /api/orders, src/routes/orders.ts:23, now src/modules/orders/routes.ts:18
+  Changed condition: `price > 100` is now `price >= 100` (src/modules/orders/service.ts:31).
+  Gone, field: `where.deletedAt: null` (was src/routes/orders.ts:27).
+```
+
+Ask your agent about each entry. Splitting a function changes its code a little, so an entry is something to look at, not a mistake. What you do not want goes back to how it was. The rest stays in the decision record with its reason. The list comes from reading your code, not from running it, so it helps your review of the pull request and does not replace it.
+
 </Step>
 <Step>
 
@@ -107,7 +121,7 @@ Praxis fits a module to your project: your service names, your database address,
 
 A new Praxis project has rate limits, security headers, CORS rules and one error format. Yours keeps what it has, because adding them would change how it behaves. `docs/decisions/` lists the differences, so you can decide on each one later.
 
-Tests show only what they ask about. Review the pull request with care where the tests do not reach: background work, calls to other services, and rare errors.
+Tests show only what they ask about. Read the list of changed code, and review the pull request with care where the tests do not reach: background work, calls to other services, and rare errors.
 
 ## Undo it
 

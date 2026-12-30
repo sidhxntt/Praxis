@@ -499,6 +499,7 @@ function buildAdoptSchema(): Schema {
   const text: Schema = { type: "string" };
   const orNull = (schema: Schema): Schema => ({ oneOf: [{ type: "null" }, schema] });
   const nullable: Schema = { type: ["string", "null"] };
+  const place = orNull(object({ file: text, line: { type: "integer" } }));
   const report = object({
     ok: { type: "boolean", description: "False when something blocks the adoption or a check found a problem (exit code 1)." },
     action: { enum: ["check", "start", "next"] },
@@ -519,6 +520,35 @@ function buildAdoptSchema(): Schema {
       description: "next: the status codes the behaviour tests saw, by route.",
       items: object({ method: text, path: text, statuses: { type: "array", items: { type: "integer" } } }),
     },
+    logic: orNull({
+      description: "next, when stage 3 or 4 passes: the functions of the code the adoption started from beside the code now. A list for a person to read, never a reason to stop.",
+      ...object({
+        compared: { type: "integer", description: "Functions of the old code." },
+        same: { type: "integer", description: "Of those, how many have the same code, wherever it is now." },
+        moved: { type: "integer", description: "How many were split, joined or connected in another way with nothing lost." },
+        functions: {
+          type: "array",
+          description: "What to read, the most important first.",
+          items: object({
+            name: { type: "string", description: "The function, or the route its handler answers." },
+            before: { description: "Null for code that was not there.", ...place },
+            after: { description: "Null when no function of the new code is its successor.", ...place },
+            differences: {
+              type: "array",
+              items: object({
+                kind: { enum: ["function", "condition", "calculation", "query", "field", "number", "text", "result", "order", "call"] },
+                before: { ...nullable, description: "The code before; null when it is new. Long code is cut, and a text that may be a secret is not repeated." },
+                after: { ...nullable, description: "The code now; null when it is gone." },
+                file: { type: "string", description: "Where to look: the new code when there is some, else the old." },
+                line: { type: "integer" },
+                elsewhere: { description: "Where the same code still is, in a function this one does not reach.", ...place },
+              }),
+            },
+          }),
+        },
+        unread: { ...strings, description: "Files that could not be read, and are not compared." },
+      }),
+    }),
     detected: orNull({
       description: "What was read from the repository; null when its stack is refused.",
       ...object({

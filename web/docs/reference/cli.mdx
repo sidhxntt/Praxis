@@ -188,7 +188,7 @@ For an Express backend Praxis did not generate. Your agent moves it to the Praxi
 
 1. `praxiflow adopt --check` tells you whether the repository can be adopted, what stands in the way and how to fix each point, and what Praxis would add. It writes nothing.
 2. `praxiflow adopt` starts. Your agent writes tests that record what your API does today, and shows you the list of routes to confirm.
-3. `praxiflow adopt --next` checks the stage. When it passes, it adds what the next one needs and says what to do. After the fourth stage this is a Praxis project.
+3. `praxiflow adopt --next` checks the stage. When it passes, it adds what the next one needs and says what to do. After the third it lists the business logic that is not what it was, for you to read. After the fourth this is a Praxis project.
 
 The checks run your code in a temporary copy without your `.env` files, against a PostgreSQL started in Docker for the run, so your own database is never contacted. Praxis never changes your code and never commits. To undo an adoption, delete the branch. The whole path is in [Adopt an existing project](/docs/build/adopt-a-project).
 

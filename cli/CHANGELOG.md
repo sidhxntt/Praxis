@@ -7,6 +7,7 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 ### Added
 
 - **`praxiflow adopt` in a folder of a repository**, such as `server/` beside a website: `praxiflow adopt --project server`. Praxis writes only in that folder, other people can go on working in the others, and your agent is given a CI workflow for the repository's root. `praxis.architecture.json` then has `folder`, and `AGENTS.md` says where its commands run.
+- **`praxiflow adopt` lists what the move changed in your business logic.** Your agent may move and split files, and is now told first not to change a condition, calculation, query, message or the order of effects. When stage 3 passes, Praxis compares every function with the code the adoption started from, also one that was split over several files, and lists what is gone, changed or new, with the old and the new place. The list is for you to read and stops nothing; it is in the output, in `--json` and the MCP tool as `logic`, and in the adoption's decision record.
 
 ## 2.6.0 — 2026-12-30
 

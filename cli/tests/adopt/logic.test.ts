@@ -1,0 +1,244 @@
+import { cp } from "node:fs/promises";
+import path from "node:path";
+import prettier from "prettier";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { AdoptReport, formatAdopt } from "../../src/adopt/adopt";
+import { finishedSteps, handOver, handoverSteps, LOGIC_RULE, movedLogic, moveSteps } from "../../src/adopt/handover";
+import { compareLogic, LogicDifference, LogicReport } from "../../src/adopt/logic";
+import { readTypescript } from "../../src/adopt/logicTypescript";
+import { AdoptionState, unrecordedLogic } from "../../src/adopt/stages";
+import type { Tree } from "../../src/lifecycle/tree";
+import { composeServed } from "../../src/adopt/foundation";
+import { validateConfig } from "../../src/config/schema";
+import { adoptedByHand } from "./handAdopted";
+import { cleanupScratch, commit, expectValid, git, read, scratch, write } from "./helpers";
+
+/*
+ * What stage 3 did to the business logic: the flat Express API adopted by hand
+ * is a faithful move, so little is left to read, and every edit planted in it
+ * must be named.
+ */
+
+afterAll(cleanupScratch);
+
+/** The list as lines: "changed condition: a > 1 -> a >= 1". */
+const lines = (report: LogicReport): string[] => report.functions.flatMap((item) => item.differences.map((difference) => `${item.name}: ${line(difference)}`));
+const line = ({ kind, before, after }: LogicDifference) => (before === null ? `new ${kind}: ${after}` : after === null ? `gone ${kind}: ${before}` : `changed ${kind}: ${before} -> ${after}`);
+
+/** Compares files that are given as text. */
+function compare(before: Record<string, string>, after: Record<string, string>): string[] {
+  const units = (files: Record<string, string>) => Object.entries(files).flatMap(([file, text]) => readTypescript(file, text));
+  return lines(compareLogic({ before: units(before), after: units(after), known: [] }));
+}
+
+describe("the flat API, adopted by hand", () => {
+  let root: string;
+  let state: AdoptionState;
+  let foundation: Tree;
+  let faithful: LogicReport;
+
+  beforeAll(async () => {
+    const adopted = await adoptedByHand();
+    root = adopted.root;
+    commit(root, "adopted");
+    state = { ...adopted.state, startCommit: git(root, "rev-parse", "main").trim() };
+    foundation = await composeServed(validateConfig(state.config), state);
+    faithful = await movedLogic(root, state, foundation);
+  }, 120_000);
+
+  it("leaves a short list after a faithful move, and only of what the move did change", () => {
+    expect(faithful).toMatchObject({ compared: 17, unread: [] });
+    expect(faithful.same + faithful.moved).toBeGreaterThanOrEqual(10);
+    expect(lines(faithful).sort()).toEqual([
+      // By hand, the id is read instead of the user, the wrong type gets its own check, and dotenv is gone.
+      "POST /api/login: gone condition: !user",
+      "POST /api/orders: new condition: typeof price !== \"number\"",
+      "POST /api/users: new condition: (await db.user.findUnique({ where: { email }, select: { id: true } })) !== null",
+      "POST /api/users: new condition: name === undefined",
+      "a function without a name: changed text: \"listening on ${…}\" -> \"listening\"",
+      "loadConfig: new condition: key !== \"JWT_SECRET\"",
+      "requireUser: new condition: id === undefined",
+      "signToken: new condition: id === undefined",
+      "the code outside its functions: gone call: config()",
+      "the code outside its functions: gone field: override: true",
+      "the code outside its functions: gone field: quiet: true",
+      "the code outside its functions: gone text: \"JWT_SECRET is not set\"",
+    ]);
+  });
+
+  it.each([
+    ["a comparison operator", "src/modules/orders/schemas.ts", 'typeof title !== "string"', 'typeof title === "string"', 'POST /api/orders: changed condition: typeof title !== "string" -> typeof title === "string"'],
+    ["a joining operator", "src/modules/users/schemas.ts", 'typeof email !== "string" ||', 'typeof email !== "string" &&', 'POST /api/users: changed condition: typeof email !== "string" (with ||) -> typeof email !== "string" (with &&)'],
+    ["a constant in a calculation", "src/modules/orders/money.ts", "cents / 100", "cents / 1000", "formatPrice: changed calculation: cents / 100 -> cents / 1000"],
+    ["a constant in an option", "src/modules/auth/service.ts", 'expiresIn: "1h"', 'expiresIn: "24h"', 'signToken: changed text: "1h" -> "24h"'],
+    ["a number given to a method", "src/modules/orders/money.ts", "toFixed(2)", "toFixed(3)", "formatPrice: changed number: toFixed(): 2 -> toFixed(): 3"],
+    ["the status beside a message", "src/modules/orders/errors.ts", 'super(404, "no such order")', 'super(400, "no such order")', 'GET /api/orders/:id: changed text: 404 "no such order" -> 400 "no such order"'],
+    ["a field of a select", "src/modules/users/repository.ts", "email: true, name: true }", "email: true }", "GET /api/users: gone field: select.name: true"],
+    ["a condition of a query", "src/modules/orders/repository.ts", "where: { ownerId }, ", "", "GET /api/orders: gone field: where.ownerId"],
+    ["the order of a query", "src/modules/orders/repository.ts", 'orderBy: { id: "asc" }', 'orderBy: { id: "desc" }', 'GET /api/orders: changed text: "asc" -> "desc"'],
+    ["a query", "src/modules/orders/repository.ts", "db.order.findUnique(", "db.order.findFirst(", "GET /api/orders/:id: changed query: order.findUnique() -> order.findFirst()"],
+    ["a check", "src/modules/orders/service.ts", "    if (!row) throw new OrderNotFoundError();\n", "", "POST /api/orders/:id/close: gone condition: !order"],
+    ["a check whose message stays in errors.ts", "src/modules/users/service.ts", "      if (await users.emailExists(input.email)) throw new EmailTakenError();\n", "", 'POST /api/users: gone text: 409 "email is taken"'],
+    ["an error message", "src/modules/users/errors.ts", "email is taken", "this email is taken", 'POST /api/users: changed text: 409 "email is taken" -> 409 "this email is taken"'],
+    ["a call", "src/modules/orders/service.ts", "price: formatPrice(row.price)", "price: String(row.price)", "shown: gone call: formatPrice()"],
+  ])("names a planted edit of %s", async (_what, file, from, to, expected) => {
+    const text = await read(root, file);
+    expect(text.split(from)).toHaveLength(2);
+    await write(root, { [file]: text.replace(from, () => to) });
+    try {
+      const found = lines(await movedLogic(root, state, foundation)).filter((item) => !lines(faithful).includes(item));
+      expect(found).toContain(expected);
+    } finally {
+      await write(root, { [file]: text });
+    }
+  });
+
+  it("does not list formatting, comments, types, renamed variables or a reformatted file", async () => {
+    const file = "src/modules/orders/service.ts";
+    const text = await read(root, file);
+    const other = `// moved\n${text.replace(/\brow\b/g, "found").replace(/"/g, "'").replace("): Promise<OrderRow> =>", ") =>").replace("if (!found) throw new OrderNotFoundError();", "if (!found) {\n      throw new OrderNotFoundError();\n    }")}`;
+    await write(root, { [file]: other });
+    try {
+      expect(lines(await movedLogic(root, state, foundation))).toEqual(lines(faithful));
+    } finally {
+      await write(root, { [file]: text });
+    }
+  });
+
+  it("compares only the project's folder, and names files inside it", async () => {
+    const adopted = await adoptedByHand("server");
+    commit(adopted.root, "adopted");
+    const report = await movedLogic(adopted.root, { ...adopted.state, startCommit: git(adopted.root, "rev-parse", "main").trim() }, foundation);
+    expect(lines(report)).toEqual(lines(faithful));
+    expect(report.functions.map((item) => item.before?.file)).toEqual(faithful.functions.map((item) => item.before?.file));
+  }, 60_000);
+
+  it("puts the list in the decision record, and says at the end which entries it lacks", async () => {
+    const copy = path.join(await scratch(), "orders-api");
+    await cp(root, copy, { recursive: true });
+    const [file, { contents }] = [...await handOver(copy, state, undefined, [], faithful)].find(([name]) => name.endsWith("-adopt-praxis.md"))!;
+    const text = contents.toString("utf8");
+    expect(text).toContain(`## Code to read\n\nThe adoption moves and splits code and does not change what it decides.`);
+    expect(text).toContain("- `POST /api/login`, src/app.ts:15, now src/modules/auth/routes.ts:12\n  - Gone, condition: `!user` (was src/app.ts:17).");
+    expect(await prettier.check(text, { parser: "markdown", printWidth: 100 })).toBe(true);
+    // A record without a list has no such section.
+    expect(await read(root, "docs/decisions/0002-adopt-praxis.md")).not.toContain("Code to read");
+
+    await write(root, { "docs/decisions/9999-adopt-praxis.md": text });
+    git(root, "add", "docs/decisions/9999-adopt-praxis.md");
+    expect(await unrecordedLogic(root, faithful)).toEqual([]);
+    const later: LogicReport = { ...faithful, functions: [{ name: "price", before: null, after: { file: "src/a.ts", line: 1 }, differences: [{ kind: "condition", before: null, after: "total > 100", file: "src/a.ts", line: 1, elsewhere: null }] }, ...faithful.functions] };
+    expect(await unrecordedLogic(root, later)).toEqual([later.functions[0]]);
+    expect(finishedSteps(await unrecordedLogic(root, later))[0]).toMatchObject({ file: "docs/decisions/", code: "- `price`, new: src/a.ts:1\n  - New condition: `total > 100` (src/a.ts:1)." });
+    expect(finishedSteps()[0].do).toMatch(/^Commit\./);
+  }, 60_000);
+
+  it("states the rule before anything else, shows the list, and tells the agent to show it to the person", () => {
+    expect(moveSteps(state, "/reference")[0].do).toContain(LOGIC_RULE);
+    expect(LOGIC_RULE).toMatch(/^Move files, split them,.* Do not change business logic: no condition, calculation, query or message, .*leave it as it is and tell the person\.$/);
+    expect(handoverSteps(state, [], undefined, faithful)[0].do).toMatch(/^Show the person the whole list of code to read/);
+    expect(handoverSteps(state)[0].do).toMatch(/^Complete the adoption's decision record/);
+
+    const report: AdoptReport = { ok: true, action: "next", project: root, stage: "handover", blockers: [], findings: [], coverage: [], logic: faithful, detected: null, config: null, changes: null, files: [], notes: [], steps: [] };
+    expectValid(report);
+    const text = formatAdopt(report);
+    expect(text).toContain("Of 17 functions,");
+    expect(text).toContain("Show the person this list:");
+    expect(text).toContain("POST /api/login, src/app.ts:15, now src/modules/auth/routes.ts:12\n  Gone, condition: `!user` (was src/app.ts:17).");
+  });
+});
+
+describe("the comparison", () => {
+  const before = {
+    "src/orders.ts": `
+      export async function closeOrder(db: Db, id: number, userId: number): Promise<Order> {
+        const order = await db.client.order.findUnique({ where: { id } });
+        if (!order) throw new Error("no such order");
+        if (order.ownerId !== userId && !order.shared) throw new Error("not yours");
+        await charge(order);
+        await notify(order.ownerId, \`Order \${order.id} is closed\`);
+        return db.client.order.update({ where: { id }, data: { status: "closed", closedAt: new Date() } });
+      }
+      export const charge = async (order: Order) => pay(order.total * 1.2);
+      export const notify = (to: number, text: string) => send(to, text);
+      export function retired() {}
+    `,
+  };
+  const after = {
+    "src/orders/service.ts": `
+      import { charge, notify } from "./money";
+      export class Orders {
+        constructor(private readonly repository: Repository) {}
+        async closeOrder(id: number, user: number): Promise<Order> {
+          const row = await this.repository.byId(id);
+          if (!row) throw new Error("no such order");
+          if (row.ownerId !== user && !row.shared) throw new Error("not yours");
+          await charge(row);
+          await notify(row.ownerId, \`Order \${row.id} is closed\`);
+          return this.repository.close(id);
+        }
+      }
+    `,
+    "src/orders/repository.ts": `
+      export const createRepository = (db: Db) => ({
+        byId: (id: number) => db.client.order.findUnique({ where: { id } }),
+        close(id: number) { return db.client.order.update({ where: { id }, data: { status: "closed", closedAt: new Date() } }); },
+      });
+    `,
+    "src/orders/money.ts": `
+      export const charge = async (order: Order) => pay(order.total * 1.2);
+      export const notify = (to: number, text: string) => send(to, text);
+      export function retired() {}
+    `,
+  };
+  const edited = (file: keyof typeof after, from: string, to: string) => {
+    expect(after[file].split(from)).toHaveLength(2);
+    return compare(before, { ...after, [file]: after[file].replace(from, () => to) });
+  };
+
+  it("follows a function through the ones it was split into", () => {
+    expect(compare(before, after)).toEqual([]);
+  });
+
+  it("names what a split lost or changed", () => {
+    expect(edited("src/orders/service.ts", "row.ownerId !== user", "row.id !== user")).toEqual(["closeOrder: changed condition: order.ownerId !== userId -> row.id !== user"]);
+    expect(edited("src/orders/service.ts", " && !row.shared", "")).toEqual(["closeOrder: gone condition: !order.shared"]);
+    expect(edited("src/orders/service.ts", "          await charge(row);\n", "")).toEqual(["closeOrder: gone call: charge()"]);
+    expect(edited("src/orders/service.ts", "is closed", "was closed")).toEqual(['closeOrder: changed text: "Order ${…} is closed" -> "Order ${…} was closed"']);
+    expect(edited("src/orders/money.ts", "* 1.2", "+ 1.2")).toEqual(["charge: changed calculation: order.total * 1.2 -> order.total + 1.2"]);
+    expect(edited("src/orders/repository.ts", ", closedAt: new Date()", "")).toEqual(["closeOrder: gone field: data.closedAt"]);
+    expect(edited("src/orders/money.ts", "      export function retired() {}\n", "")).toEqual(["retired: gone function: retired"]);
+  });
+
+  it("names two effects that changed places", () => {
+    const swapped = after["src/orders/service.ts"].replace("          await charge(row);\n", "").replace("is closed`);\n", "is closed`);\n          await charge(row);\n");
+    expect(compare(before, { ...after, "src/orders/service.ts": swapped })).toEqual(["closeOrder: changed order: charge() before notify() -> notify() before charge()"]);
+  });
+
+  it("does not let a double hide a check that is gone", () => {
+    const old = { "src/a.ts": "export function a(x: X) {\n  if (x.age < 18) throw new Error(\"too young\");\n  if (!x.name) throw new Error(\"no name\");\n  save(x.name);\n  if (x.age < 18) flag(x.id);\n  return x.id * 2;\n}\n" };
+    expect(compare(old, { "src/b.ts": old["src/a.ts"].replace("  if (x.age < 18) flag(x.id);\n", "  flag(x.id);\n") })).toEqual(["a: gone condition: x.age < 18"]);
+  });
+
+  it("takes a constant for its value, and a condition with other brackets, quotes and types for the same", () => {
+    expect(compare(
+      { "src/a.ts": "export function a(list: string[], n: number) {\n  if (list.length > 20) throw new Error('too long')\n  return list.filter((x) => x !== 'a')\n}\n" },
+      { "src/b/c.ts": "const MAX = 20;\nexport function a(items: readonly string[], n?: number): string[] {\n  // At most.\n  if ((items as string[]).length > MAX) {\n    throw new Error(\"too long\");\n  }\n  return items.filter(x => x !== \"a\");\n}\n" },
+    )).toEqual([]);
+  });
+
+  it("does not repeat a text that may be a secret", () => {
+    const text = compare({ "src/a.ts": 'export const connect = () => open("postgresql://app:hunter2@db/x", "sk1234567890abcdefXYZ");\n' }, { "src/b.ts": "export const connect = () => open(url, key);\nexport const isAdmin = (k: string) => k === 'sk9876543210abcdefXYZ';\n" }).join("\n");
+    expect(text).toContain("gone text: \"post… (");
+    expect(text).toContain("new condition: k === 'sk98… (21 characters)'");
+    expect(text).not.toMatch(/hunter2|abcdef/);
+  });
+
+  it("reads what a parser would read", () => {
+    const facts = (code: string) => readTypescript("src/a.ts", code).flatMap((unit) => unit.facts.filter((fact) => fact.kind !== "call").map((fact) => `${fact.kind} ${fact.shown ?? fact.text}`));
+    expect(facts("const a = new Map<string, Array<number>>(); const f = <T extends X = Y>(b: T): b is Z => b < 3 && b > (1);")).toEqual(["condition b < 3", "condition b > (1)"]);
+    expect(facts("const half = (a: number) => a / 2 / /[/]x/.exec(b)!.length; type A = 'x' | 'y'; interface B { c: 'z' }")).toEqual(["text /[/]x/", "calculation a / 2 / /[/]x/.exec(b)!.length"]);
+    expect(facts("switch (a) { case 'x': return null; default: b = c ? 'yes' : `no ${d === 1}`; }")).toEqual(["condition case 'x'", "result return null", "condition c", "text yes", "condition d === 1", "text no ${…}"]);
+    expect(facts("import x from 'y';\nexport * from './z.js';\nawait import('./w.js');")).toEqual([]);
+  });
+});

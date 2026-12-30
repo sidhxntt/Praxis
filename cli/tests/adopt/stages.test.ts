@@ -387,7 +387,7 @@ describe("stage 2, add what is missing", () => {
     expect(data.findings).toEqual([]);
     expect(data).toMatchObject({ ok: true, stage: "move", files: ["praxis.adoption.json"] });
     expect(seen.live).toBe(0);
-    expect(data.steps[0].file).toBe(referenceFolder(root));
+    expect(data.steps[1].file).toBe(referenceFolder(root));
     expect(await read(referenceFolder(root), "src/modules/examples/service.ts")).toContain("// @praxis:service");
     const state = JSON.parse(await read(root, "praxis.adoption.json"));
     expect(state).toMatchObject({ stage: "move", exclude: expect.arrayContaining([".npmrc", ".github/workflows/ci.yml"]), started: { start: "npm run start", portVariable: "PORT", environment: ["API_KEY"] } });

@@ -97,7 +97,7 @@ describe.skipIf(!enabled)("adopting the flat Express API (PRAXIS_ADOPT_E2E=1)", 
     expect(second.data).toMatchObject({ ok: true, stage: "move" });
 
     // Stage 3, by hand: the code moved and merged with the reference, then formatted as its own script does.
-    expect(second.data.steps[0].file).toBe(referenceFolder(root));
+    expect(second.data.steps[1].file).toBe(referenceFolder(root));
     moveCode(root, referenceFolder(root));
     if (folder) await write(root, { "docker-compose.yml": `name: orders-api\n${await read(root, "docker-compose.yml")}` });
     const npm = (...args: string[]) => {
@@ -109,13 +109,14 @@ describe.skipIf(!enabled)("adopting the flat Express API (PRAXIS_ADOPT_E2E=1)", 
     commit(root, "move the code");
     const third = adopt("--next");
     expect(third.data.findings).toEqual([]);
-    expect(third.data).toMatchObject({ ok: true, stage: "handover" });
+    expect(third.data).toMatchObject({ ok: true, stage: "handover", logic: { compared: 17 } });
+    expect(await read(root, "docs/decisions/0002-adopt-praxis.md")).toContain("## Code to read");
     commit(root, "the Praxis records");
 
     // Stage 4: verify in full and the generators, in the copy.
     const last = adopt("--next");
     expect(last.data.findings).toEqual([]);
-    expect(last.data).toMatchObject({ ok: true, stage: null, files: ["praxis.adoption.answers.json", "praxis.adoption.json"] });
+    expect(last.data).toMatchObject({ ok: true, stage: null, files: ["praxis.adoption.answers.json", "praxis.adoption.json"], logic: { compared: 17 } });
     commit(root, "adopted");
     // Praxis changed nothing of theirs, committed or not.
     expect(await outside()).toEqual(theirs);
