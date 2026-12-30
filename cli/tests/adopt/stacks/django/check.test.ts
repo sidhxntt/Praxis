@@ -31,7 +31,7 @@ describe("a Django API it can adopt", () => {
     const { routes, ...detected } = data.detected;
     expect(detected).toEqual({
       stack: "django", name: "shed", folder: null, packageManager: "uv",
-      versions: { django: "6.0.11", djangorestframework: "3.17.1", python: ">=3.12,<3.15" },
+      versions: { django: "6.0.11", djangorestframework: "3.18.2", python: ">=3.12,<3.15" },
       app: {
         entry: "shed/wsgi.py", build: null, start: "uv run gunicorn --bind 127.0.0.1:$PORT shed.wsgi --workers 2", test: "uv run pytest",
         portVariable: "PORT", port: 8000, databaseVariables: ["DATABASE_URL"], postgresImage: "postgres:16-alpine",
