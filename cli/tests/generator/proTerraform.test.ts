@@ -172,11 +172,28 @@ describe("the Azure recovery runbook", () => {
     const main = await readFile(path.join(project, "infra/terraform/main.tf"), "utf8");
     // The resource group is named local.name, so the runbook builds these names from it.
     expect(block(main, 'resource "azurerm_resource_group" "this"')).toMatch(/name\s+= local\.name\n/);
-    expect(runbook).toContain("--vnet <recovery-resource-group>-vnet");
+    expect(runbook).toContain("--resource-group platform-api-production-rec ");
+    expect(runbook).toContain("--vnet platform-api-production-rec-vnet");
     expect(main).toContain('name                = "${local.name}-vnet"');
     expect(runbook).toContain("--subnet database");
-    expect(runbook).toContain("--private-dns-zone <recovery-resource-group>-private.postgres.database.azure.com");
+    expect(runbook).toContain("--private-dns-zone platform-api-production-rec-private.postgres.database.azure.com");
     expect(main).toContain('name                = "${local.name}-private.postgres.database.azure.com"');
+  });
+
+  it("asks for no edit of the Terraform: a variable gives the recovery names of its own and a database any region takes", async () => {
+    const project = await generate("azure", ["disaster-recovery"]);
+    const guide = await readFile(path.join(project, "docs/disaster-recovery.md"), "utf8");
+    const terraform = await terraformOf(project);
+    expect(guide).not.toMatch(/main\.tf|delete the copy|from a copy of this Terraform/);
+    expect(guide).toMatch(/-var recovery=true/);
+    for (const [, name] of guide.matchAll(/-var (\w+)=/g)) expect(terraform).toContain(`variable "${name}" {`);
+    expect(terraform).toContain('output "registry_url" {');
+    expect(terraform).toContain('name = "platform-api-${var.environment}${var.recovery ? "-rec" : ""}"');
+    expect(block(terraform, 'resource "azurerm_postgresql_flexible_server" "this"')).toMatch(/dynamic "high_availability" \{\n {4}for_each = var\.recovery \? \[\] : \[1\]/);
+    // The manifests keep reading the name the guide gives the secret in the new vault.
+    expect(await readFile(path.join(project, "k8s/base/external-secret.yaml"), "utf8")).toContain("key: platform-api-production-application");
+    expect(guide).toContain("`platform-api-production-application`");
+    expect(await terraformOf(await generate("azure"))).not.toContain("var.recovery");
   });
 });
 
@@ -535,6 +552,8 @@ describe("access to the storage bucket", () => {
     expect(namespace).toContain("name: platform-api");
     expect(association).toContain('namespace       = "platform-api"');
     expect(association).toContain('service_account = "platform-api"');
+    // Without the agent the role never reaches the pods; praxiflow add checks an older project for it by this name.
+    expect(association).toContain("depends_on = [aws_eks_addon.pod_identity]");
     const policy = block(terraform, 'data "aws_iam_policy_document" "storage"');
     expect(policy.match(/"(s3|kms):[^"]+"/g)!.sort()).toEqual([
       '"kms:Decrypt"', '"kms:GenerateDataKey"', '"kms:ViaService"', '"s3:AbortMultipartUpload"', '"s3:DeleteObject"', '"s3:GetObject"', '"s3:ListBucket"', '"s3:PutObject"',

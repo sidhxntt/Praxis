@@ -933,7 +933,8 @@ export interface PlannedFile extends PlannedBase {
 export interface PlannedPatch extends PlannedBase {
   kind: "patch";
   definition: PatchDefinition;
-  /** The patch's replacement text with tokens resolved. */
+  /** The patch's text to find, and its replacement, with tokens resolved. */
+  find: string;
   replacement: string;
 }
 
@@ -1021,6 +1022,7 @@ export async function planProject(
         module: manifest.id,
         path: projectPath(prefix, patch.file, "patch target"),
         definition: patch,
+        find: toLf(replaceTokens(patch.find, config)),
         replacement: toLf(replaceTokens(patch.replace, config)),
       });
     }

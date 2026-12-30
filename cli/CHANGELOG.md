@@ -2,6 +2,14 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## Unreleased
+
+### Fixed
+
+- **`praxiflow add` no longer writes Terraform that an older project cannot use.** On a project from an earlier version, `redis-cache`, `object-storage`, `search` or `disaster-recovery` could add a file that refers to names the project's Terraform does not have, and `terraform validate` then failed. `add` now leaves such a file out and returns steps: what to add to your Terraform first, then the file. The status is then `incomplete`, and `doctor` reports the module until the steps are done. A recovery guide that names outputs you do not have is handled the same way.
+- **Azure: the disaster-recovery steps need no edit of the Terraform.** `-var recovery=true` gives the recovery deployment its own names, as on AWS and Google Cloud, and creates its database server without the zone-redundant standby that the recovery region may refuse. A project name over 34 characters no longer makes the recovery cluster's DNS prefix too long. The guide also says where the application secret goes.
+- AWS with object storage: Terraform ties the API's role to its service account only after the add-on that hands the role out.
+
 ## 2.6.0 — 2026-12-30
 
 ### Added

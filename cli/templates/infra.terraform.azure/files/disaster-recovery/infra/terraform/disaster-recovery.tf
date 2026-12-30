@@ -13,4 +13,10 @@ variable "dr_location" {
   }
 }
 
+variable "recovery" {
+  type        = bool
+  description = "This is the recovery deployment. Its names end in -rec, so that it can run in the same subscription as the one it replaces"
+  default     = false
+}
+
 output "dr_location" { value = var.dr_location }
