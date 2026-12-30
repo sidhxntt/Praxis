@@ -55,7 +55,7 @@ A stack may import helpers and another stack's functions, never `adopt.ts`, `det
 They hold for every stack. (C): a check stops the stage. (R): the report shows it and a person decides. (G): guidance in the steps, which nothing checks.
 
 1. Moving and splitting files is fine; changing business logic is not: conditions, calculations, queries, messages, access policies, grants, database functions, Supabase's `verify_jwt`. Functions: (R), `compare`. What a stack can compare exactly, such as the policies and grants of a database, is (C) in `run` or `inspect`.
-2. A suspected bug or an unsafe policy is reported to the person, never fixed (G; first step of stage 3, `ruleStep`). When Praxis's own checks would not accept it, that is a blocker in `detect`, before anything moves, never a step that asks for the edit (C).
+2. A suspected bug or an unsafe policy is reported to the person, never fixed (G; first step of stage 3, `ruleStep`). Access rules and migrations the project had before the adoption are accepted as they were: Praxis's checks report them as notes, never as errors, and hold only what is new or changed to its rules. No step ever asks for the edit.
 3. The same URLs or function paths, fields, types and headers (C, `proveBehaviour`). A change the person wants goes under `accepted` with a reason, and into the decision record (C, `accepted-undecided`).
 4. A behaviour test does not change once it passed on the old code (C, `behaviour-changed`).
 5. An old migration never changes; new ones come after the last (C, `frozen`).
@@ -68,7 +68,7 @@ They hold for every stack. (C): a check stops the stage. (R): the report shows i
 
 ## The five stacks
 
-Each was read against the interface; none is built. "Awkward" is what its builder decides first, with the reason in the pull request.
+Each was read against the interface; none is built. "Decided" is settled. "Awkward" is what its builder decides first, with the reason in the pull request.
 
 ### Supabase (`supabase`)
 
@@ -77,7 +77,10 @@ Each was read against the interface; none is built. "Awkward" is what its builde
 - **`run`:** `withWorkspace`; the copy gets its own `project_id` and free ports from `rewriteConfigToml`, `portSettings` and `freePorts` of `cli/src/verify/supabase.ts`; `supabase start --workdir`, `functions serve` with an env file of test values, Deno tests, `supabase test db`. `proveBehaviour` with the API gateway as the host, `again` is `supabase db reset` on that copy, and `test` adds the local keys to the tests' environment.
 - **The whole database** (tables, columns, constraints, indexes, policies, grants, functions, triggers, buckets, publications) is read from the catalogs after the migrations, recorded in the same `praxis.adoption.answers.json`, and compared exactly in every later stage. Only what Praxis's own migration adds may be new.
 - **`frozen`:** `changedFiles(…, ["supabase/migrations"])`. **`compare`:** `readTypescript`; `isCode` leaves out `*_test.ts`.
-- **Awkward:** Praxis's rules judge old policies too (`verify --fast` on the copy must be silent), and rule 1 forbids editing them: run those checks in `detect` and block with what they say. A function folder with a hyphen is a public URL and cannot be renamed, though Praxis's features use underscores. There may be no `package.json`: Praxis's is then a file of stage 3.
+- **Decided:** old access rules never block. `praxis.architecture.json` of an adopted project gets an optional field that says what was there on day one: the last old migration, and each old function with its `verify_jwt`. `doctor --architecture` and `verify` give the findings about those (`supabase-migration-header`, `supabase-rls`, `supabase-verify-jwt` and their like) as notes, and as errors for later migrations, for new functions, and for an old function whose `verify_jwt` changed. Records without the field behave as today. The report and the decision record list what looks unsafe, for the person.
+- **Decided:** Praxis's own foundation migration is not added: it creates a `private` schema and revokes rights on it, which could break a project that uses that name. The database after the adoption is exactly the database before it. The capabilities that need that migration say so when they are added later.
+- **Decided:** a function's folder name is its public URL. It never changes, hyphens included; what Praxis derives from it (feature names, records) adapts.
+- **Awkward:** there may be no `package.json`: Praxis's is then a file of stage 3. The project may have its own `deno.json` at the root and one per function, its own CI and a Makefile.
 
 ### Express with a frontend (`express-web`)
 
@@ -85,6 +88,7 @@ Each was read against the interface; none is built. "Awkward" is what its builde
 - **From Express, by import:** `detectExpress` on a `Project` made with `below(files, "server/")`, dropping its blockers `frontend-present`, `several-applications` and `workspace`; `expressCommands`, `inspectExpress`, `movedLogic`, `anchorFindings`, `generateAll`, `matchingAsBefore`, `KEPT` and the steps. They take the backend's folder as `root`. `withServer(…, { folder })` runs their commands in that folder of the copy, while the behaviour tests stay at the project's root.
 - **Its own:** the frontend's framework, build and checks as `ProjectStep`s after the backend's; `state` is `serverState.extend({ frontend: … })`.
 - **`frozen`:** the last argument of `changedFiles`, because `server/prisma/migrations` becomes `backend/prisma/migrations`.
+- **Decided:** the frontend's code, look and routes are not touched. A layout that works stays: folders are renamed only where Praxis's commands cannot do without it.
 - **Awkward:** `planFoundation` reads a template tree with the backend at its root: take `below(tree, "backend/")` and put the prefix back. The generated layout has one lockfile and workspaces at the root, so installs, the Docker build and the host's start command change place. Screens have no tests that could prove them: compare the list of pages and the build, and say so in the decision record.
 
 ### Convex (`convex`)
@@ -92,14 +96,15 @@ Each was read against the interface; none is built. "Awkward" is what its builde
 - **Reading:** `claims`: the `convex` package or `convex/*.ts`. `detected`: versions, `functions` by path with their kind and visibility, HTTP routes, crons, declared variables. `propose`: `platform: "convex"`, `auth.provider: "platform"`; with a frontend that stays as it is, shape `backend`.
 - **`run`:** `withWorkspace`; a local or self-hosted backend with `CONVEX_AGENT_MODE=anonymous` and every deployment variable removed, as `convexRuntimeStep` in `cli/src/verify/steps/convex.ts` does. `proveBehaviour` with functions as routes: Convex's HTTP API takes a function by path (`POST /api/run/<file>/<function>`), so the recorder, the record and the comparison work unchanged. `again` is a new backend.
 - **`frozen`:** none; instead compare `convex/schema.ts` in `inspect`: every table, field and index is still there. **`compare`:** `readTypescript`, with `route` set to the function's path in `connect`.
-- **Awkward:** a function's path is its file, so moving `convex/messages.ts` to `convex/messages/queries.ts` renames `messages:list` for every client. The old file must stay and export the moved functions under their old names; check first that Praxis's layer rules accept such a file, and what `verify` says to functions that are then public twice. Confirm on the pinned version that the HTTP API takes that path, and which status a failing function gives. Subscriptions are not tested: that is (G).
+- **Decided:** the public path of a function never changes: clients outside the repository call it. The project's own function builders (`authedQuery`, made with `customQuery`) and its own sign-in stay; `detect` recognises functions made with them.
+- **Awkward:** a function's path is its file, so moving `convex/messages.ts` to `convex/messages/queries.ts` renames `messages:list` for every client. Either the old file stays and exports the moved functions under their old names, with a place in Praxis's layer rules, or the file keeps its place and only its body moves to the feature's inner layers. Choose the one that leaves each function public once. Confirm on the pinned version that the HTTP API takes that path, and which status a failing function gives. Subscriptions are not tested: that is (G).
 
 ### Gin (`gin`)
 
 - **Reading:** `readAlso(project, /\.go$/)`; `claims`: Gin in `go.mod`. `ServerDetected` and `serverState` fit as they are; `packageManager` is `go`. Routes with groups and handlers by import are its own reader. `manifest`: `go.mod`.
 - **`run`:** `withServer(job, image, use, { query: "?sslmode=disable" })` for drivers that ask for TLS by default, then `runServer` with `go build`, `go test` and the project's migration tool as `ProjectStep`s. `formatter` is `null`: `gofmt` does not touch `.mjs`.
 - **`compare`:** a reader for Go. `CodeUnit.imports` are resolved as relative paths, so turn `module/internal/users` into the path from the file.
-- **Awkward:** the template's code imports `example.com/<name>/internal/…`; what `plan` and `reference.adjust` give must have the project's module path, and `doctor` then sees those files as edited. Praxis's migrator keeps its own `schema_versions` table and would apply the whole history again on a live database, so the project keeps its own tool and table, and Praxis's migration is written in that tool's format.
+- **Awkward:** the template's code imports `example.com/<name>/internal/…`; what `plan` and `reference.adjust` give must have the project's module path, and `doctor` then sees those files as edited. Praxis's migrator keeps its own `schema_versions` table and would apply the whole history again on a live database, so it is **decided** that the project keeps its own tool and table (golang-migrate and goose at least; others are refused by name), and Praxis's migration, and the ones `add` writes later, are in that tool's format.
 
 ### Django (`django`)
 
@@ -107,7 +112,7 @@ Each was read against the interface; none is built. "Awkward" is what its builde
 - **`run`:** `runServer` with the install, `manage.py check`, `manage.py migrate --noinput` and the tests as `ProjectStep`s. `withSandbox` sets `DATABASE_URL` and the separate `DB_*` and `POSTGRES_*` variables.
 - **`frozen`:** `changedFiles(…, [":(glob)**/migrations/*.py"], true)`: an app may move, its migrations may not change. `inspect`: `makemigrations --check` in the copy finds nothing, so no table changes its name.
 - **`compare`:** a reader for Python, with imports as relative paths, as for Go.
-- **Awkward:** an app that moves keeps its `label` in its `AppConfig`, or its tables and the recorded migration names change. `verify` runs `pdm` (`cli/src/verify/commands.ts`), so a `uv` or `pip` project needs commands of its own in the architecture record, or that support first. Settings modules and `DJANGO_SETTINGS_MODULE` are a start command: rule 6.
+- **Awkward:** an app that moves keeps its `label` in its `AppConfig`, or its tables and the recorded migration names change. `verify` runs `pdm` (`cli/src/verify/commands.ts`), so support for the project's own tool comes with this stack: `uv` at least, others are refused by name. **Decided:** a project keeps its package tool. Settings modules and `DJANGO_SETTINGS_MODULE` are a start command: rule 6.
 
 ## When the branches are merged
 
