@@ -146,6 +146,15 @@ export function verifyChecksFrontend(version: string): boolean {
   return fromVersion(version, 2, 5, 2);
 }
 
+/**
+ * From the release after 2.6.0, a database passed in as an argument is an error of
+ * doctor --architecture, and the agent files tell the rules a check enforces from the
+ * ones that are guidance. In a project an older version wrote, the first only warns.
+ */
+export function checksPassedDatabase(version: string): boolean {
+  return fromVersion(version, 2, 6, 1);
+}
+
 const PRD_LINE =
   "**Read first:** `docs/PRD.md`, if it exists. It is the product requirements the person approved: build what it says, and ask before building something it does not.";
 

@@ -89,6 +89,7 @@ describe("the flat API, adopted by hand", () => {
     expect(await read(reference, "src/modules/examples/routes.ts")).toContain("// @praxis:endpoints");
     expect(await read(reference, "openapi/openapi.yaml")).toContain("  /api/examples:");
     const steps = moveSteps(state, reference).map((step) => step.do).join("\n");
+    expect(steps).toContain("Keep the server's own timeouts");
     expect(steps).toContain("orders (GET /api/orders, POST /api/orders, GET /api/orders/:id, POST /api/orders/:id/close)");
     expect(steps).toContain("Routes outside the prefix (GET /health)");
     // What an agent could only learn from a failure.

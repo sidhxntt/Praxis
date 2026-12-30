@@ -23,6 +23,7 @@ flowchart LR
 | --- | --- |
 | `architectureVersion`, `$schema`, `praxisVersion` | the record format (version 1) and the Praxis version that wrote it |
 | `architecture`, `stack` or `platform`, `language`, `packageManager` | what the backend is |
+| `upgradedFrom` (optional) | the version the project had before `praxiflow upgrade`, when that is older than a check that would fail code nothing reported before (`database-outside-repository`): the check then only warns. Upgrade writes it. Remove it when no warning is left, and the check fails from then on |
 | `root`, `frontend` | the backend folder (every path is relative to it, so tools run there) and the frontend folder, both inside the project |
 | `layers` | each layer's `id`, `paths` (globs), `mayImport`, description and the generators that write into it |
 | `moduleRules` | the feature layer, its root, the public entry and public files, internal files, the call order, where data access belongs, the tests |
@@ -88,7 +89,9 @@ One command an agent runs after every change, with one machine-readable result:
 | Convex | ESLint (`eslint.architecture.mjs` and the Convex plugin 6.0.1) | the auth marker and validators on every function, the database only in `handler.ts`, no database in actions, no cross-feature imports |
 | Supabase | `doctor --architecture`, `supabase db lint`, pgTAP, the Deno checks | RLS on every table, `verify_jwt` and the verifier agree, no service-role key in frontend code, migration headers, current types |
 
-On top, `praxiflow doctor --architecture` (and so `verify`, and the CI of the server backends) checks, without the project's dependencies: every route in OpenAPI and every OpenAPI operation served; every module has a public entry and a test; nothing reads the environment outside config; the anchors still exist; no file outside the declared layers (a warning). A violation fails with the rule, the file, the line and the fix.
+On top, `praxiflow doctor --architecture` (and so `verify`, and the CI of the server backends) checks, without the project's dependencies: every route in OpenAPI and every OpenAPI operation served; every module has a public entry and a test; nothing reads the environment outside config; the anchors still exist; no file outside the declared layers (a warning); on Express and Gin, every import against the layers and the module rules; and no use of the database in a feature outside its data-access file, also when the database is passed in as an argument. A violation fails with the rule, the file, the line and the fix. `doctor --architecture` also notes a function that looks copied from another feature (`duplicate-function`), which never fails.
+
+`AGENTS.md` lists the rules a check enforces apart from the ones that are guidance.
 
 ## Living agent context: `sync`, `explain`, `status`
 

@@ -8,6 +8,15 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 
 - **`praxiflow adopt` in a folder of a repository**, such as `server/` beside a website: `praxiflow adopt --project server`. Praxis writes only in that folder, other people can go on working in the others, and your agent is given a CI workflow for the repository's root. `praxis.architecture.json` then has `folder`, and `AGENTS.md` says where its commands run.
 - **`praxiflow adopt` lists what the move changed in your business logic.** Your agent may move and split files, and is now told first not to change a condition, calculation, query, message or the order of effects. When stage 3 passes, Praxis compares every function with the code the adoption started from, also one that was split over several files, and lists what is gone, changed or new, with the old and the new place. A check that no longer stands before a route, such as `requireAdmin`, is on it too. The list is for you to read and stops nothing; it is in the output, in `--json` and the MCP tool as `logic`, and in the adoption's decision record.
+- `praxiflow adopt` tells your agent to keep the server's own timeouts for requests, headers and idle connections, which no test sees.
+- **`doctor --architecture`, and so `verify` and CI, finds the database used outside `repository.ts` when it is passed in as an argument** (`database-outside-repository`). A `routes.ts` that took the database as a parameter, with a type written by hand, imported nothing and passed every check. The same holds on Django (`.objects` and `connection.cursor()` outside `repositories.py` and `models.py`), Gin (pgx queries outside `repository.go`) and Convex (`convex-db-outside-handler`).
+  - It is an error in a project this version generates. In an older one it is a warning, also after `praxiflow upgrade`, which writes `"upgradedFrom"` to `praxis.architecture.json`. Remove that line when no warning is left, and it fails from then on.
+- **`doctor --architecture` notes likely copies** (`duplicate-function`): a function with the same parameters and body in two modules, or in a module and a shared layer, with both places and what to import. It never fails anything, `--strict` included.
+- `AGENTS.md` and `ARCHITECTURE.md` of a new project tell the rules a check enforces from the ones that are guidance.
+
+### Fixed
+
+- **`doctor --architecture` said 0 errors on an Express project whose imports broke the rules**, while `lint:architecture` failed: for example a `routes.ts` with `import type { Database } from "../../platform/database.js"`. It now checks the same import rules itself, without dependency-cruiser (`layer-import`, `data-access`, `module-internals`, `call-order`), with the file, the line and the fix. When you edited `.dependency-cruiser.cjs`, these are warnings, because your file may allow the import.
 
 ## 2.6.0 — 2026-12-30
 

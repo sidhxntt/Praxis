@@ -293,7 +293,7 @@ export function createMcpServer(): McpServer {
         ...projectInput,
         strict: z.boolean().optional().describe("Fail on warnings as well as errors."),
         ignore: z.array(z.string()).optional().describe("gitignore-style patterns for files removed on purpose."),
-        architecture: z.boolean().optional().describe("Also check the code against praxis.architecture.json's rules, as doctor --architecture does: environment reads outside config, modules without a public entry or a test, missing anchors, routes and OpenAPI operations that disagree, files outside the layers (warnings). Each finding has file, line, rule and fix. Default false."),
+        architecture: z.boolean().optional().describe("Also check the code against praxis.architecture.json's rules, as doctor --architecture does: environment reads outside config, modules without a public entry or a test, forbidden imports, the database used outside its data-access file, missing anchors, routes and OpenAPI operations that disagree, files outside the layers (warnings). Each finding has file, line, rule and fix. Default false."),
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

@@ -111,11 +111,13 @@ describe("published package contents", () => {
   // of code and text: 1,732 files and 15,900,000 bytes. Adopting a backend
   // in a folder is 20 kB more, in the same files. Comparing the business logic with the old
   // code (dist/adopt/logic.js and logicTypescript.js) is two modules and 84 kB of code and
-  // text, without a dependency: 1,734 files and 16,012,000 bytes. The packed size, which is
-  // what people download, stays inside its budget.
-  const PACKED_BUDGET = 8_260_000;
-  const UNPACKED_BUDGET = 16_020_000;
-  const ENTRY_BUDGET = 1_734;
+  // text. The checks that read imports, database calls and copied functions without a tool
+  // (dist/foundation/source.js, expressImports.js, passedDatabase.js, duplicates.js) are four
+  // modules and 35 kB. Together 1,738 files and 16,047,000 bytes, and 8,263,000 bytes packed,
+  // which is what people download: 0.3 per cent more, all of it code.
+  const PACKED_BUDGET = 8_300_000;
+  const UNPACKED_BUDGET = 16_060_000;
+  const ENTRY_BUDGET = 1_738;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();
