@@ -99,6 +99,7 @@ export default function GalleryPage() {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const drawerRef = useRef<HTMLDialogElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const pressedBeside = useRef(false);
 
   const loadCatalog = async () => {
     setCatalog("loading");
@@ -138,6 +139,12 @@ export default function GalleryPage() {
     setFiltersOpen(true);
   };
   const closeFilters = () => drawerRef.current?.close();
+  // Chrome's search field takes the first Escape for itself, to empty the field.
+  const closeOnEscape = (event: React.KeyboardEvent) => {
+    if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    closeFilters();
+  };
 
   const openPreview = (style: Style) => {
     setActive(style);
@@ -240,10 +247,10 @@ export default function GalleryPage() {
       <span>Nothing about your project leaves your machine. Pick a direction and the CLI carries on.</span>
     </footer>
 
-    <dialog id="filter-drawer" className="filter-drawer" ref={drawerRef} aria-label="Search and filter landing-page styles" onClose={() => setFiltersOpen(false)} onClick={(event) => { if (event.target === drawerRef.current) closeFilters(); }}>
+    <dialog id="filter-drawer" className="filter-drawer" ref={drawerRef} aria-label="Search and filter landing-page styles" onClose={() => setFiltersOpen(false)} onPointerDown={(event) => { pressedBeside.current = event.target === drawerRef.current; }} onClick={(event) => { if (pressedBeside.current && event.target === drawerRef.current) closeFilters(); }}>
       <div className="filter-panel">
         <header><div><p className="eyebrow">Refine library</p><h2 className="display">Find your <em>direction.</em></h2></div><button className="drawer-close" type="button" aria-label="Close filters" onClick={closeFilters}><CloseIcon /></button></header>
-        <label className="search-field"><span>Search styles</span><SearchIcon /><input id="search" ref={searchRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by style, mood, or industry" autoComplete="off" /></label>
+        <label className="search-field"><span>Search styles</span><SearchIcon /><input id="search" ref={searchRef} type="search" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={closeOnEscape} placeholder="Search by style, mood, or industry" autoComplete="off" /></label>
         <div className="drawer-section-heading"><span>Visual traits</span><span>{traits.length}</span></div>
         <div id="traits" className="traits" aria-label="Filter by trait">
           {traits.map((item) => <button key={item} type="button" aria-pressed={trait === item} onClick={() => setTrait(trait === item ? "" : item)}>{item}</button>)}

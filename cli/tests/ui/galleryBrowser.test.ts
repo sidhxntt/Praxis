@@ -171,6 +171,24 @@ describe("visual gallery browser flow", () => {
     await page.mouse.click(200, 450);
     await drawer.waitFor({ state: "hidden" });
     expect(await page.locator("#preview").isVisible()).toBe(false);
+
+    // Selecting the search text with the mouse may end beside the drawer: that is no click beside it.
+    await page.locator("#open-filters").click();
+    await drawer.waitFor({ state: "visible" });
+    await page.locator("#search").fill("Omni");
+    await page.waitForTimeout(350); // it has slid in
+    const search = (await page.locator("#search").boundingBox())!;
+    await page.mouse.move(search.x + 100, search.y + search.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(200, search.y + search.height / 2, { steps: 4 });
+    await page.mouse.up();
+    expect(await drawer.evaluate((element: HTMLDialogElement) => element.open)).toBe(true);
+
+    // Escape closes the drawer from a filled search field too, and keeps the search.
+    await page.keyboard.press("Escape");
+    await drawer.waitFor({ state: "hidden" });
+    expect(await page.locator("#search").inputValue()).toBe("Omni");
+    expect(await page.locator("#count").textContent()).toBe(`1 of ${UI_STYLE_IDS.length} styles`);
   }), 30_000);
 
   it("says when the catalog is loading or cannot be loaded, and tries again", () => onGallery(async (page, url) => {
