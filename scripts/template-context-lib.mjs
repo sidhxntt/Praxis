@@ -4,7 +4,9 @@ import path from "node:path";
 export async function loadContextMap(repositoryRoot) {
   const map = JSON.parse(await readFile(path.join(repositoryRoot, "docs/template-context.json"), "utf8"));
   const uiCatalog = JSON.parse(await readFile(path.join(repositoryRoot, "cli/templates/ui.catalog/catalog.json"), "utf8"));
-  return { ...map, uiStyles: uiCatalog.map(({ id }) => id) };
+  // Without a prototype, so that a name like "constructor" is unknown too.
+  const byId = (entries) => Object.assign(Object.create(null), entries);
+  return { ...map, bundles: byId(map.bundles), capabilityBundles: byId(map.capabilityBundles), uiStyles: uiCatalog.map(({ id }) => id) };
 }
 
 function assertSelection(value, supported, label) {
@@ -213,6 +215,7 @@ function selectedTemplateSources(input) {
 }
 
 export function resolveContext(map, input) {
+  if (input === null || typeof input !== "object" || Array.isArray(input)) throw new Error("the configuration must be a JSON object");
   validateSelections(map, input);
   const ordered = [];
   const visiting = new Set();

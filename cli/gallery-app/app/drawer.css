@@ -1,12 +1,16 @@
 body.drawer-open { overflow: hidden; }
 
-/* Filter drawer. */
-.filter-drawer { position: fixed; z-index: 80; inset: 0; pointer-events: none; visibility: hidden; transition: visibility 0s linear .3s; }
-.filter-drawer[data-open="true"] { pointer-events: auto; visibility: visible; transition-delay: 0s; }
-.drawer-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: rgba(11,22,48,.35); opacity: 0; backdrop-filter: blur(6px); transition: opacity .24s; }
-.filter-drawer[data-open="true"] .drawer-backdrop { opacity: 1; }
-.filter-panel { position: absolute; inset: 0 0 0 auto; display: flex; width: min(430px, calc(100vw - 24px)); padding: 28px; overflow: auto; background: #fff; box-shadow: -24px 0 80px rgba(11,22,48,.22); flex-direction: column; transform: translateX(102%); transition: transform .3s cubic-bezier(.2,.8,.2,1); }
-.filter-drawer[data-open="true"] .filter-panel { transform: none; }
+/* Filter drawer: a modal dialog that slides in from the right, and out again before it goes. */
+.filter-drawer { position: fixed; inset: 0 0 0 auto; width: min(430px, calc(100vw - 24px)); height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; overflow: visible; border: 0; background: #fff; color: var(--ink); box-shadow: -24px 0 80px rgba(11,22,48,.22); transform: translateX(102%); transition: transform .3s cubic-bezier(.2,.8,.2,1), display .3s allow-discrete, overlay .3s allow-discrete; }
+.filter-drawer[open] { transform: none; }
+.filter-drawer:not([open]) { pointer-events: none; }
+.filter-drawer::backdrop { background: rgba(11,22,48,.35); backdrop-filter: blur(6px); opacity: 0; transition: opacity .24s, display .3s allow-discrete, overlay .3s allow-discrete; }
+.filter-drawer[open]::backdrop { opacity: 1; }
+@starting-style {
+  .filter-drawer[open] { transform: translateX(102%); }
+  .filter-drawer[open]::backdrop { opacity: 0; }
+}
+.filter-panel { display: flex; height: 100%; padding: 28px; overflow: auto; flex-direction: column; }
 .filter-panel header { display: flex; align-items: start; justify-content: space-between; margin-bottom: 32px; }
 .filter-panel header h2 { margin-top: 14px; font-size: 40px; }
 .filter-panel header h2 em { font-size: 1.12em; }
@@ -19,15 +23,15 @@ body.drawer-open { overflow: hidden; }
 .show-results { min-height: 46px; }
 
 /* Preview dialog: the live page at 16:10 beside the details, sized so nothing is left empty. */
-dialog {
+#preview {
   --aside: 360px; --bar: 48px;
   --stage-w: min(calc(100vw - 40px - var(--aside)), calc((100dvh - 40px - var(--bar)) * 1.6), 1560px);
   position: fixed; inset: 0; width: calc(var(--stage-w) + var(--aside)); height: calc(var(--stage-w) / 1.6 + var(--bar)); max-width: none; max-height: none; margin: auto; padding: 0; overflow: hidden;
   border: 1px solid var(--line); border-radius: 24px; background: #fff; color: var(--ink); box-shadow: 0 40px 120px -30px rgba(11,22,48,.55);
   grid-template-columns: var(--stage-w) var(--aside);
 }
-dialog[open] { display: grid; }
-dialog::backdrop { background: rgba(11,22,48,.45); backdrop-filter: blur(8px); }
+#preview[open] { display: grid; }
+#preview::backdrop { background: rgba(11,22,48,.45); backdrop-filter: blur(8px); }
 .close { z-index: 5; position: absolute; top: 12px; right: 12px; display: grid; width: 38px; height: 38px; padding: 0; place-items: center; border: 0; border-radius: 50%; background: var(--paper); cursor: pointer; transition: background .2s, color .2s; }
 .close:hover { background: var(--brand); color: #fff; }
 .close svg { width: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
@@ -68,8 +72,8 @@ dialog::backdrop { background: rgba(11,22,48,.45); backdrop-filter: blur(8px); }
 #status { min-height: 1.3em; margin: 10px 0 0; color: var(--subtle); font-size: 13px; }
 
 @media (max-width: 860px) {
-  dialog { width: calc(100% - 20px); height: auto; max-height: calc(100dvh - 20px); grid-template-columns: 1fr; overflow: auto; border-radius: 22px; }
-  dialog[open] { display: block; }
+  #preview { width: calc(100% - 20px); height: auto; max-height: calc(100dvh - 20px); grid-template-columns: 1fr; overflow: auto; border-radius: 22px; }
+  #preview[open] { display: block; }
   .preview-art { height: auto; }
   .preview-art-bar { padding-right: 60px; }
   .preview-dots, .open-full { display: none; }

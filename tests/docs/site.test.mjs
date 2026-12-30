@@ -5,11 +5,11 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import GithubSlugger from "github-slugger";
 import ts from "typescript";
 
-const root = path.resolve(import.meta.dirname, "../..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (file) => readFile(path.join(root, file), "utf8");
 const SITE = "https://praxissflow.netlify.app";
 

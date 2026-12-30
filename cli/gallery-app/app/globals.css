@@ -123,5 +123,5 @@ main { max-width: 1200px; margin: 0 auto; padding: 72px max(5vw, 20px) 112px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after { transition: none !important; }
+  *, *::before, *::after, *::backdrop { transition: none !important; }
 }

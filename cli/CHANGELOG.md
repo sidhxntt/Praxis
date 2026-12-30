@@ -17,6 +17,9 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 ### Fixed
 
 - **`doctor --architecture` said 0 errors on an Express project whose imports broke the rules**, while `lint:architecture` failed: for example a `routes.ts` with `import type { Database } from "../../platform/database.js"`. It now checks the same import rules itself, without dependency-cruiser (`layer-import`, `data-access`, `module-internals`, `call-order`), with the file, the line and the fix. When you edited `.dependency-cruiser.cjs`, these are warnings, because your file may allow the import.
+- **The template gallery's filter drawer works from the keyboard:** it opens on the search field, keeps the focus inside, closes on Escape or a click beside it, and gives the focus back to the button that opened it.
+- The gallery says when it cannot load the landing pages, with a button to try again. It showed an empty list before.
+- The gallery no longer tells the browser to keep a "Not found" answer for a year.
 
 ## 2.6.0 — 2026-12-30
 
