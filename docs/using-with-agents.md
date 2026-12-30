@@ -39,7 +39,11 @@ Praxis has no command that swaps the template of an existing project. The agent 
 
 From 2.6.0, the `feature` tool, or `npx praxiflow feature <name> --json`, adds the SEO files (`seo`) or the design skills (`design`) and returns the steps left for the agent, or writes a backend capability as reference code to a separate folder for the agent to port. See [praxiflow feature](cli-commands.md#praxiflow-feature).
 
-The `adopt` tool, or `npx praxiflow adopt`, brings an existing Express backend onto the Praxis architecture in place. The agent does the work and Praxis checks each of four stages; the person confirms the list of routes, reads the list of code that is not what it was, and reviews the pull request. See [praxiflow adopt](cli-commands.md#praxiflow-adopt).
+The `adopt` tool, or `npx praxiflow adopt`, brings an existing backend (Express, alone or with its frontend, and from 2.8.0 Django, Gin, Supabase and Convex) onto the Praxis architecture in place. The agent does the work and Praxis checks each of four stages; the person confirms the list of routes, reads the list of code that is not what it was, and reviews the pull request. See [praxiflow adopt](cli-commands.md#praxiflow-adopt).
+
+On Convex, the agent keeps every file with functions where it is and moves only their code, word for word. A file that begins with `"use node"` can stay as it is. A sign-in that looks the caller up in a table goes to the `handler.ts` of the feature that owns the table. The agent adds no validator, changes no query and does not run `npx convex dev` against a deployment. ESLint's list of what was there (`eslint-suppressions.json`) holds findings about the old code, never about the layers.
+
+On Django, the agent keeps every app's label, never writes a migration for the move, and never formats an old one.
 
 ## In short
 

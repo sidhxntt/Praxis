@@ -14,6 +14,7 @@ import type { PackageManager, VerifyProject } from "./project";
 const INSTALL: Readonly<Record<string, string>> = {
   docker: "https://docs.docker.com/get-docker/ (Docker Desktop, or Docker Engine with the Compose plugin)",
   pdm: "https://pdm-project.org/latest/#installation",
+  uv: "https://docs.astral.sh/uv/getting-started/installation/",
   go: "https://go.dev/dl/",
   deno: "https://docs.deno.com/runtime/getting_started/installation/",
   supabase: "https://supabase.com/docs/guides/local-development/cli/getting-started",

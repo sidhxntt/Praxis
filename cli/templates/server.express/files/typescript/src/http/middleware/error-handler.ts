@@ -30,6 +30,6 @@ export function errorHandler(options: { logger: Logger; isProduction: boolean })
       return;
     }
     for (const [name, value] of Object.entries(appError.headers)) response.setHeader(name, value);
-    response.status(appError.status).json(toEnvelope(appError, request.id ?? "unknown"));
+    response.status(appError.status).json(toEnvelope(appError, String(request.id ?? "unknown")));
   };
 }

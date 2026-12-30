@@ -5,7 +5,7 @@ import path from "node:path";
 import { capFindings, tail } from "../parse";
 import { fileExecutor, probeFindings, runCapabilitySpecs } from "../probes";
 import { httpExecutor, ProbeUnsupportedError, type ProbeExecutors } from "../capabilitySpecs";
-import { configTomlEnv, realtimeInsert, supabaseCommand as capabilityCommand } from "../supabaseProbes";
+import { realtimeInsert, supabaseCommand as capabilityCommand } from "../supabaseProbes";
 import {
   dbLintFindings,
   DENO_CONFIG,
@@ -13,9 +13,13 @@ import {
   denoFindings,
   EXCLUDED_SERVICES,
   functionNames,
+  hasFoundation,
+  newLintFindings,
   parseStatus,
   pgTapFindings,
   prepareWorkdir,
+  SLOW_START_FIX,
+  startedSlowly,
   removeWorkdir,
   supabaseCommand,
   SupabaseStack,
@@ -116,11 +120,15 @@ export const supabaseStartStep: VerifyStep = {
       spawnSync(stop.command, stop.args, { cwd: stop.cwd, stdio: "ignore", timeout: 120_000 });
       removeWorkdir(stack);
     });
-    const started = supabaseCommand(context, stack, ["start", "-x", excludedServices(context).join(",")]);
-    // Provider credentials and the Clerk domain config.toml reads through env(...): throwaway values.
-    const toml = readFileSync(path.join(stack.workdir, "supabase", "config.toml"), "utf8");
-    const start = { ...started, env: { ...started.env, ...configTomlEnv(toml) } };
-    const result = await context.run(start, { timeoutMs: START_TIMEOUT_MS });
+    const start = supabaseCommand(context, stack, ["start", "-x", excludedServices(context).join(",")]);
+    let result = await context.run(start, { timeoutMs: START_TIMEOUT_MS });
+    if (!succeeded(result) && startedSlowly(result.output)) {
+      await context.run(stopCommand(context, stack), { timeoutMs: COMMAND_TIMEOUT_MS });
+      result = await context.run(start, { timeoutMs: START_TIMEOUT_MS });
+      if (!succeeded(result) && startedSlowly(result.output)) {
+        return { ok: false, findings: [projectFinding("supabase/start-failed", `"supabase start" failed twice.\n${tail(result.output, 15)}`, SLOW_START_FIX)] };
+      }
+    }
     if (!succeeded(result)) {
       return failedCommand(context, { spec: start, requires: [], source: "default", needsDependencies: false }, result, {
         rule: "supabase/start-failed",
@@ -174,8 +182,10 @@ export const supabaseDatabaseLintStep: VerifyStep = {
     const stack = stackOf(context)!;
     const spec = supabaseCommand(context, stack, ["db", "lint", "--schema", "public,private", "--level", "warning", "--fail-on", "warning", "--output-format", "json"]);
     const result = await context.run(spec, { timeoutMs: COMMAND_TIMEOUT_MS });
-    const findings = dbLintFindings(result.output);
-    if (succeeded(result) && findings.length === 0) return ok();
+    const issues = dbLintFindings(result.output);
+    const findings = newLintFindings(issues, context.project);
+    // --fail-on fails the command for the issues that were left out too.
+    if (findings.length === 0 && (succeeded(result) || issues.length > 0)) return ok();
     if (findings.length > 0) return { ok: false, findings: capFindings(findings) };
     return failedCommand(context, { spec, requires: [], source: "default", needsDependencies: false }, result, {
       rule: "supabase-db-lint/failed",
@@ -294,7 +304,9 @@ export const supabaseFunctionsStep: VerifyStep = {
         await context.sleep(1000);
         response = await context.request(url, { method: "GET", headers, timeoutMs: 30_000 });
       }
-      if (response.status === 0 || response.status >= 500) {
+      // What an old function answers without the values it needs is its own; that it starts is what counts.
+      const starts = context.project.record?.adopted?.functions.includes(name) && response.status !== 0 && !/"code"\s*:\s*"[A-Z_]*(?:BOOT|WORKER)[A-Z_]*"/.test(response.body);
+      if (!starts && (response.status === 0 || response.status >= 500)) {
         findings.push({
           file: `supabase/functions/${name}/index.ts`,
           line: null,
@@ -321,7 +333,7 @@ export const supabaseRateLimitStep: VerifyStep = {
   id: "runtime.rate-limit",
   phase: "runtime",
   title: "rate limiter",
-  applies: isSupabase,
+  applies: (context) => isSupabase(context) && hasFoundation(context.project),
   needs: [START_STEP],
   async run(context) {
     const stack = stackOf(context)!;
@@ -363,7 +375,7 @@ export const supabaseIdempotencyStep: VerifyStep = {
   id: "runtime.idempotency",
   phase: "runtime",
   title: "idempotency store",
-  applies: isSupabase,
+  applies: (context) => isSupabase(context) && hasFoundation(context.project),
   needs: [START_STEP],
   async run(context) {
     const stack = stackOf(context)!;

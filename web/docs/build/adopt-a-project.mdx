@@ -1,21 +1,28 @@
 ---
 title: Adopt an existing project
-description: Move an Express backend you already have to the Praxis architecture, in place, with your coding agent.
+description: Move a backend you already have to the Praxis architecture, in place, with your coding agent. Express, Django, Gin, Supabase and Convex.
 ---
 
-`praxiflow adopt` moves an Express backend you already have to the Praxis architecture, in the same repository. Your coding agent does the work. Praxis tells it what to do, and checks each stage before the next one. At the end every Praxis command works on your project: `verify`, `add`, `explain`, `status` and `upgrade`.
+`praxiflow adopt` moves a backend you already have to the Praxis architecture, in the same repository. It takes Express (alone or with its frontend), Django, Gin, Supabase and Convex. Your coding agent does the work. Praxis tells it what to do, and checks each stage before the next one. At the end every Praxis command works on your project: `verify`, `add`, `explain`, `status` and `upgrade`.
 
-What your API does must stay the same: its URLs, answers, errors, environment variables and data.
+What your backend does must stay the same: its URLs, answers, errors, access rules, environment variables and data. Praxis is about the architecture. It never asks your agent to change your business logic.
 
 ## What you need
 
-- An Express 5 backend in TypeScript, with ES modules.
-- PostgreSQL through Prisma 7, with your migrations in `prisma/migrations`. The database address comes from one variable, such as `DATABASE_URL`.
-- The backend at the root of the repository, or in a folder of its own, such as `server/`. A website or an app in other folders stays as it is.
-- A lockfile, a `start` script, and no uncommitted changes.
-- Docker, running.
+| Your backend | What it needs | To run the checks |
+| --- | --- | --- |
+| Express | Express 5 in TypeScript with ES modules, PostgreSQL through Prisma 7 | Docker |
+| Django | Django 6 with Django REST framework, PostgreSQL through psycopg 3, installed with uv or PDM | Docker |
+| Gin | Go 1.25, Gin 1.9 and pgx 5.5 or newer on PostgreSQL, migrations with goose or golang-migrate | Docker, Go |
+| Supabase | `supabase/config.toml` and migrations that can be applied to an empty database | Docker, the Supabase CLI, Deno |
+| Convex | Convex 1.39 or newer in TypeScript, a schema, and `convex/_generated` committed | Nothing more |
 
-An older Express or Prisma must be upgraded first, as a change of its own. Django, Gin, Convex, Supabase and projects with a frontend are not available yet. Other frameworks, such as NestJS or Fastify, are not supported.
+Also:
+
+- The backend at the root of the repository, or in a folder of its own, such as `server/`. A website or an app in other folders stays as it is.
+- A lockfile, and no uncommitted changes.
+
+An older version must be upgraded first, as a change of its own. Other frameworks, such as NestJS, Fastify or FastAPI, are not supported.
 
 ## Check your project
 
@@ -34,6 +41,12 @@ npx praxiflow adopt --check --project server
 ```
 
 Everything Praxis writes goes in `server/`. Other people can go on working in the rest of the repository meanwhile. At the end your agent adds four things at the root, where they are read: a CI workflow for the folder, its Dependabot entries, a line in `AGENTS.md` that points to `server/AGENTS.md`, and the MCP servers. The folder needs a lockfile of its own and all the code it uses.
+
+### An Express backend and its frontend
+
+When a repository holds an Express backend and its Next.js, Vite, Vue, Astro or Angular frontend, `adopt` takes the two together. The frontend's code stays what it is: Praxis compares its files, pages, requests to the API and its build with the old ones. If the repository also has other projects, such as a phone app, `--check` prints the configuration that asks for the two.
+
+To adopt the backend alone, name its folder with `--project`.
 
 ## Adopt it
 
@@ -54,9 +67,11 @@ Then ask your agent to do the steps it prints, and to run `npx praxiflow adopt -
 
 ### Record what the API does today
 
-Your agent lists every route and writes tests for it that send real requests. The tests must pass on your old code. From here on they cannot change, because they are the proof that nothing else did.
+Your agent lists every route (on Convex, every public function) and writes tests for it that send real requests. The tests must pass on your old code. From here on they cannot change, because they are the proof that nothing else did.
 
 Praxis records what the tests do not check: the fields, types and headers of every answer, and how your API treats a trailing slash and capitals in a path. It keeps names, never values, and compares after each later stage. If you want an answer to change, your agent notes it with your reason, and it becomes part of the decision record.
+
+On Supabase, Praxis also records the whole database: every table, column, policy, grant, function and trigger. On Convex it records every function, table, index and scheduled job, and on Django and Gin the database's tables.
 
 Read the list of routes yourself: a route nobody lists is a route nobody checks.
 
@@ -65,16 +80,22 @@ Read the list of routes yourself: a route nobody lists is a route nobody checks.
 
 ### Add what is missing
 
-Praxis adds files that nothing runs yet, the packages they need, and one migration for a new table, `idempotency_keys`. It never overwrites a file.
+Praxis adds files that nothing runs yet, and the packages they need. It never overwrites a file. What comes to your database depends on the stack:
+
+- **Express, Django and Gin:** one migration for a new table, `idempotency_keys`. On Gin there is a second table, `service_metadata`.
+- **Convex:** two tables, `rateLimits` and `idempotencyKeys`, and two clean-up jobs.
+- **Supabase:** nothing.
 
 </Step>
 <Step>
 
 ### Move the code
 
-Your agent moves each feature into `src/modules`, and copies tests and settings from a folder Praxis writes for it. This is the long stage. `--next` lists what is left as often as you like.
+Your agent moves each feature into a module of its own (`src/modules` on Express), and copies tests and settings from a folder Praxis writes for it. This is the long stage. `--next` lists what is left as often as you like.
 
-Your agent may move and split files as much as it needs. It must not change your business logic: no condition, calculation, query or message, and not the order in which things happen. If it finds something that looks like a bug, it leaves it and tells you.
+Your agent may move and split files as much as it needs. It must not change your business logic: no condition, calculation, query or message, and not the order in which things happen. If it finds something that looks like a bug or an unsafe access rule, it leaves it and tells you.
+
+On Supabase, your old migrations, policies, grants, database functions and `verify_jwt` settings never change, and a function's folder keeps its name, because that is its address. On Convex, every function keeps its path. A Django app keeps its label, its tables and its migration names, and a Gin project its module path and its migration tool.
 
 When the stage passes, Praxis compares every function with your old code, wherever it is now, and gives you a list to read:
 
@@ -112,20 +133,20 @@ Praxis fits a module to your project: your service names, your database address,
 
 ## Your data and your secrets
 
-- The checks run in a temporary copy of your project, without your `.env` files, against a PostgreSQL that Praxis starts in Docker and removes. Your own database is not contacted.
+- The checks run in a temporary copy of your project, without your `.env` files, against a database that Praxis starts for the run and removes: PostgreSQL in Docker, a local Supabase or a local Convex backend. Your own database and your live project are not contacted.
 - The application starts for real in that copy. Give it test values that cannot send email or charge a card.
-- Your migrations are never changed. The new one runs when you deploy, the way your migrations always do.
+- Your migrations are never changed. A new one runs when you deploy, the way your migrations always do.
 - Praxis never changes your code, commits, pushes or deploys. Your agent makes the changes, and you review them.
 
 ## What stays as it was
 
 A new Praxis project has rate limits, security headers, CORS rules and one error format. Yours keeps what it has, because adding them would change how it behaves. `docs/decisions/` lists the differences, so you can decide on each one later.
 
-Tests show only what they ask about. Read the list of changed code, and review the pull request with care where the tests do not reach: background work, calls to other services, and rare errors.
+Tests show only what they ask about. Read the list of changed code, and review the pull request with care where the tests do not reach: background work, live subscriptions, calls to other services, and rare errors. If your project has its own sign-in, put it in front of the routes you add with `praxiflow add`: they have none.
 
 ## Undo it
 
-Before you merge, delete the branch. After you merge, revert the pull request. If the new migration has run, the empty `idempotency_keys` table stays; it does no harm.
+Before you merge, delete the branch. After you merge, revert the pull request. If a new migration has run, its empty tables stay; they do no harm.
 
 <Cards>
   <Card title="The command" href="/docs/reference/cli#adopt-an-existing-project">Every flag of praxiflow adopt.</Card>

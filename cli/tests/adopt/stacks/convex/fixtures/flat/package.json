@@ -1,0 +1,24 @@
+{
+  "name": "toolshed",
+  "version": "1.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "convex dev",
+    "build": "tsc --noEmit",
+    "start": "node web/server.mjs",
+    "test": "vitest run",
+    "release": "convex deploy --cmd 'npm run build'"
+  },
+  "dependencies": {
+    "convex": "^1.44.0",
+    "convex-helpers": "^0.1.119"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "convex-test": "^0.0.76",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

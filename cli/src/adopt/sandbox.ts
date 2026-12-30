@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { EnvironmentError, EXIT_CODES } from "../cli/exitCodes";
 import { stripAnsi } from "../verify/exec";
-import { git, isEnvironmentFile } from "./detect";
+import { git, isEnvironmentFile } from "./repository";
 
 /*
  * Where adopt runs a project's code: a copy of what is committed, in a
@@ -16,6 +16,8 @@ import { git, isEnvironmentFile } from "./detect";
  * a PostgreSQL that adopt starts and removes. So a run changes nothing in the
  * project, whether it ends or is interrupted, and the code cannot learn the
  * address of a real database from a file or from the caller's shell.
+ * withWorkspace is the folder and the clean-up alone, for a stack whose
+ * database is not a PostgreSQL container; withSandbox adds that.
  */
 
 export interface RunResult {
@@ -122,6 +124,8 @@ const running = {
 
 export interface Sandbox {
   /** The copy of the committed project. */
+  copy: string;
+  /** Where the commands run: the copy, or SandboxOptions.folder of it. */
   directory: string;
   /** The environment for the project's own commands, with every database variable set to `database`. */
   env(database: string, extra?: Record<string, string>): Record<string, string>;
@@ -136,53 +140,94 @@ export interface SandboxOptions {
   databaseVariables: readonly string[];
   /** Test values for the project's other variables. */
   environment: Readonly<Record<string, string>>;
+  /** The backend's folder in the project, when it is not the project itself. */
+  folder?: string;
+  /** The end of every database address, for a driver that needs one: "?sslmode=disable". */
+  query?: string;
 }
 
-/** Copies the project, starts PostgreSQL, calls `use`, then removes both, whatever happened. */
-export async function withSandbox<T>(root: string, options: SandboxOptions, use: (sandbox: Sandbox) => Promise<T>): Promise<T> {
+export interface Workspace {
+  /** A temporary folder, removed at the end. */
+  parent: string;
+  /** Runs a tool of adopt's own, such as docker. It is not the project's code, so it keeps the caller's environment (DOCKER_HOST, contexts). */
+  tool(command: string, args: string[], timeoutMs?: number): Promise<RunResult>;
+  /** Runs a command of the project, in the copy. */
+  run(command: string | string[], cwd: string, env: Record<string, string>, timeoutMs?: number): Promise<RunResult>;
+  /** What must be undone, without waiting, when the run is interrupted. */
+  onInterrupt(undo: () => void): void;
+  /** Copies the committed project into the folder and returns where it is. */
+  copy(root: string): Promise<string>;
+}
+
+/** Makes a temporary folder, calls `use`, then removes it, whatever happened. */
+export async function withWorkspace<T>(use: (workspace: Workspace) => Promise<T>): Promise<T> {
   const parent = await mkdtemp(path.join(os.tmpdir(), "praxis-adopt-run-"));
-  const container = `praxis-adopt-${process.pid}-${randomBytes(4).toString("hex")}`;
-  // Docker is not the project's code, so it keeps the caller's environment (DOCKER_HOST, contexts).
-  const docker = (args: string[], timeoutMs?: number) => run({ command: "docker", args, cwd: parent, env: process.env as Record<string, string>, timeoutMs });
+  const undos: Array<() => void> = [];
   const signals: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
   const interrupted = () => {
-    for (const undo of running.undo) undo();
-    spawnSync("docker", ["rm", "--force", "--volumes", container], { stdio: "ignore" });
+    for (const undo of [...running.undo, ...undos]) undo();
     spawnSync(process.execPath, ["-e", "require('node:fs').rmSync(process.argv[1], { recursive: true, force: true })", parent], { stdio: "ignore" });
     process.exit(EXIT_CODES.interrupted);
   };
   for (const signal of signals) process.once(signal, interrupted);
   try {
-    const password = randomBytes(16).toString("hex");
-    const started = await docker(["run", "--detach", "--rm", "--name", container, "--publish", "127.0.0.1::5432", "--env", "POSTGRES_USER=app", "--env", `POSTGRES_PASSWORD=${password}`, "--env", "POSTGRES_DB=behaviour", options.image]);
-    if (started.code !== 0) {
-      throw new EnvironmentError(`required tools are missing: adopt runs the application against a PostgreSQL of its own in Docker, and docker run failed: ${(started.problem ?? started.output.trim().split("\n").pop()) || "no output"}\nStart Docker and run the command again. Nothing was changed.`);
-    }
-    for (let attempt = 0; ; attempt += 1) {
-      // Over TCP: the image's set-up server answers on its socket only, then restarts.
-      if ((await docker(["exec", container, "pg_isready", "--host", "127.0.0.1", "--username", "app"])).code === 0) break;
-      if (attempt === 60) throw new EnvironmentError(`PostgreSQL (${options.image}) did not start within a minute: ${(await docker(["logs", "--tail", "5", container])).output}`);
-      await pause(1000);
-    }
-    for (const name of ["tests", "again"]) await docker(["exec", container, "createdb", "--host", "127.0.0.1", "--username", "app", name]);
-    const published = await docker(["port", container, "5432"]);
-    const port = /:(\d+)\s*$/m.exec(published.output)?.[1];
-    if (!port) throw new EnvironmentError(`Docker published no port for PostgreSQL: ${published.output.trim()}`);
-    const address = (name: string) => `postgresql://app:${password}@127.0.0.1:${port}/${name}`;
-
-    const directory = path.join(parent, path.basename(root));
-    await copyCommitted(root, directory);
     return await use({
-      directory,
-      databases: { tests: address("tests"), behaviour: address("behaviour"), again: address("again") },
-      env: (database, extra) => ({ ...cleanEnvironment(), ...NO_CREDENTIALS, ...options.environment, ...databaseEnvironment(database, options.databaseVariables), ...extra }),
-      run: (command, env, timeoutMs) => run({ ...(typeof command === "string" ? { command } : { command: command[0], args: command.slice(1) }), cwd: directory, env, timeoutMs }),
+      parent,
+      tool: (command, args, timeoutMs) => run({ command, args, cwd: parent, env: process.env as Record<string, string>, timeoutMs }),
+      run: (command, cwd, env, timeoutMs) => run({ ...(typeof command === "string" ? { command } : { command: command[0], args: command.slice(1) }), cwd, env, timeoutMs }),
+      onInterrupt: (undo) => { undos.push(undo); },
+      async copy(root) {
+        const directory = path.join(parent, path.basename(root));
+        await copyCommitted(root, directory);
+        return directory;
+      },
     });
   } finally {
-    await docker(["rm", "--force", "--volumes", container]);
     await rm(parent, { recursive: true, force: true, maxRetries: 3 });
     for (const signal of signals) process.off(signal, interrupted);
   }
+}
+
+/** The environment of the project's own commands, without a database: nothing of the caller's that could name one or hold a secret. */
+export const projectEnvironment = (values: Readonly<Record<string, string>>): Record<string, string> => ({ ...cleanEnvironment(), ...NO_CREDENTIALS, ...values });
+
+/** Copies the project, starts PostgreSQL, calls `use`, then removes both, whatever happened. */
+export async function withSandbox<T>(root: string, options: SandboxOptions, use: (sandbox: Sandbox) => Promise<T>): Promise<T> {
+  return withWorkspace(async (workspace) => {
+    const container = `praxis-adopt-${process.pid}-${randomBytes(4).toString("hex")}`;
+    const docker = (args: string[], timeoutMs?: number) => workspace.tool("docker", args, timeoutMs);
+    workspace.onInterrupt(() => spawnSync("docker", ["rm", "--force", "--volumes", container], { stdio: "ignore" }));
+    try {
+      const password = randomBytes(16).toString("hex");
+      const started = await docker(["run", "--detach", "--rm", "--name", container, "--publish", "127.0.0.1::5432", "--env", "POSTGRES_USER=app", "--env", `POSTGRES_PASSWORD=${password}`, "--env", "POSTGRES_DB=behaviour", options.image]);
+      if (started.code !== 0) {
+        throw new EnvironmentError(`required tools are missing: adopt runs the application against a PostgreSQL of its own in Docker, and docker run failed: ${(started.problem ?? started.output.trim().split("\n").pop()) || "no output"}\nStart Docker and run the command again. Nothing was changed.`);
+      }
+      for (let attempt = 0; ; attempt += 1) {
+        // Over TCP: the image's set-up server answers on its socket only, then restarts.
+        if ((await docker(["exec", container, "pg_isready", "--host", "127.0.0.1", "--username", "app"])).code === 0) break;
+        if (attempt === 60) throw new EnvironmentError(`PostgreSQL (${options.image}) did not start within a minute: ${(await docker(["logs", "--tail", "5", container])).output}`);
+        await pause(1000);
+      }
+      for (const name of ["tests", "again"]) await docker(["exec", container, "createdb", "--host", "127.0.0.1", "--username", "app", name]);
+      const published = await docker(["port", container, "5432"]);
+      const port = /:(\d+)\s*$/m.exec(published.output)?.[1];
+      if (!port) throw new EnvironmentError(`Docker published no port for PostgreSQL: ${published.output.trim()}`);
+      const address = (name: string) => `postgresql://app:${password}@127.0.0.1:${port}/${name}${options.query ?? ""}`;
+
+      const copy = await workspace.copy(root);
+      const directory = path.join(copy, options.folder ?? "");
+      return await use({
+        copy,
+        directory,
+        databases: { tests: address("tests"), behaviour: address("behaviour"), again: address("again") },
+        env: (database, extra) => ({ ...projectEnvironment(options.environment), ...databaseEnvironment(database, options.databaseVariables), ...extra }),
+        run: (command, env, timeoutMs) => workspace.run(command, directory, env, timeoutMs),
+      });
+    } finally {
+      await docker(["rm", "--force", "--volumes", container]);
+    }
+  });
 }
 
 /** Every way PostgreSQL clients are told where to connect, set to the one database. */
@@ -289,7 +334,8 @@ export interface SeenRequest {
 export async function withRecorder<T>(port: number, use: (address: string, seen: SeenRequest[]) => Promise<T>): Promise<T> {
   const seen: SeenRequest[] = [];
   return withServer((request, response) => {
-    const forward = http.request({ host: "localhost", port, method: request.method, path: request.url, headers: request.headers }, (answer) => {
+    // The lenient parser takes what browsers and proxies take: on Python 3.14, gunicorn ends the headers of its own error page with a bare line break.
+    const forward = http.request({ host: "localhost", port, method: request.method, path: request.url, headers: request.headers, insecureHTTPParser: true }, (answer) => {
       const entry: SeenRequest = { method: request.method ?? "GET", path: new URL(request.url ?? "/", "http://localhost").pathname, status: answer.statusCode ?? 0, headers: answer.headers };
       seen.push(entry);
       const chunks: Buffer[] = [];

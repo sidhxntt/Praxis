@@ -7,7 +7,7 @@ import { alreadyExists, finish, GeneratorOptions } from "../shared";
 import { GeneratorError, GeneratorKind, GeneratorResult, GeneratorSummary } from "../types";
 import { expectedConvexGenerated } from "./codegen";
 import { ConvexResource, RefFixture, renderHandler, renderInternal, renderMutations, renderQueries, renderSchemaTable, renderTest } from "./resourceFiles";
-import { appendBlock, declares, ensureNamedImport } from "./source";
+import { appendBlock, declares, ensureDefaultImport, ensureNamedImport, hasOwn } from "./source";
 
 /*
  * The feature generators on Convex (patterns 3.9):
@@ -433,10 +433,13 @@ async function declareEnv(changes: ChangeSet, name: string, auth: ConvexAuthMode
   }
 }
 
-function testImports(tests: string, vitest: string[]): string {
+/** The imports a generated test uses. The tests of an adopted project may set convex-test up elsewhere, or have modules of their own. */
+function testImports(tests: string, vitest: string[], api: "api" | "internal" | null = "api"): string {
   let next = ensureNamedImport(tests, "vitest", ["describe", "expect", "it", ...vitest], "handler.test.ts");
-  next = ensureNamedImport(next, "../_generated/api", ["api"], "handler.test.ts");
-  return next;
+  if (api) next = ensureNamedImport(next, "../_generated/api", [api], "handler.test.ts");
+  if (!hasOwn(next, "convexTest")) next = ensureNamedImport(next, "convex-test", ["convexTest"], "handler.test.ts");
+  if (!hasOwn(next, "schema")) next = ensureDefaultImport(next, "../schema", "schema", "handler.test.ts");
+  return hasOwn(next, "modules") ? next : ensureNamedImport(next, "../test.setup", ["modules"], "handler.test.ts");
 }
 
 function userTest(feature: string, kind: Exclude<ConvexFunctionKind, "http">, fn: string): string {
@@ -560,7 +563,7 @@ export async function generateConvexInternal(
   ].join("\n")));
   const testFile = `${CONVEX}/${feature}/handler.test.ts`;
   const tests = await changes.require(testFile, "the function's test goes there");
-  let nextTests = ensureNamedImport(tests, "../_generated/api", ["internal"], testFile);
+  let nextTests = testImports(tests, [], "internal");
   nextTests = ensureNamedImport(nextTests, "./internal", [fn], testFile);
   await changes.update(testFile, appendBlock(nextTests, `describe("${feature}.internal.${fn}", () => {
   it("runs for the server", async () => {
@@ -699,7 +702,7 @@ import { ${fn} } from "./internal";
 ${testBlock}
 `);
   } else {
-    await changes.update(testFile, appendBlock(ensureNamedImport(tests, "./internal", [fn], testFile), testBlock));
+    await changes.update(testFile, appendBlock(ensureNamedImport(testImports(tests, [], "internal"), "./internal", [fn], testFile), testBlock));
   }
   const notes: string[] = [];
   if (firstMigration) await recordFeature(changes, project, "migrations", notes);
@@ -789,7 +792,7 @@ export async function generateConvexJob(
   }
   const testFile = `${CONVEX}/${feature}/handler.test.ts`;
   const tests = await changes.require(testFile, "the job's test goes there");
-  let nextTests = ensureNamedImport(tests, "../_generated/api", ["internal"], testFile);
+  let nextTests = testImports(tests, [], "internal");
   nextTests = ensureNamedImport(nextTests, "./internal", [fn], testFile);
   await changes.update(testFile, appendBlock(nextTests, `describe("${feature}.internal.${fn}", () => {
   it("runs", async () => {

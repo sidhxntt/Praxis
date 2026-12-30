@@ -37,6 +37,10 @@ export interface ArchitectureRecord {
   apiPrefix?: string;
   /** How the runtime phase reaches the API; defaults in steps/runtime.ts. */
   runtime?: { service?: string; port?: number; healthPaths?: string[] };
+  /** Supabase, for a project that was adopted: its last migration and its Edge Functions of that day. */
+  adopted?: { lastMigration: string; functions: string[] };
+  /** Django: the project's own tool, when it is not PDM. */
+  pythonTool?: "pdm" | "uv";
 }
 
 export interface VerifyProject {
@@ -232,6 +236,10 @@ function normaliseRecord(raw: Json): ArchitectureRecord {
   }
   if (Array.isArray(raw.capabilities)) record.capabilities = raw.capabilities.filter((item): item is string => typeof item === "string");
   if (asString(raw.apiPrefix) !== undefined) record.apiPrefix = raw.apiPrefix as string;
+  const adopted = asObject(raw.adopted);
+  // Convex has another form of this field, which nothing here reads.
+  if (record.platform === "supabase" && adopted && asString(adopted.lastMigration)) record.adopted = { lastMigration: adopted.lastMigration as string, functions: Object.keys(asObject(adopted.functions) ?? {}) };
+  if (raw.pythonTool === "uv" || raw.pythonTool === "pdm") record.pythonTool = raw.pythonTool;
   const runtime = asObject(raw.runtime);
   if (runtime) {
     record.runtime = {};

@@ -1,0 +1,6 @@
+{
+  "packed": 36000,
+  "unpacked": 145000,
+  "entries": 11,
+  "reason": "Adopting a Supabase project (dist/adopt/stacks/supabase) is 11 modules, 129 kB of code and text: reading config.toml and the functions, the query that reads a whole database from its catalogs, and a Supabase of its own to run the project in. What the checks, verify and the generators know about an adopted project, and its part of the output schema, is 12 kB more in files that were there. No template is new."
+}

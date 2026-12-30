@@ -44,7 +44,7 @@ const SCRIPT_NAMES: Readonly<Record<Purpose, readonly string[]>> = {
 };
 
 /** Tools a command line may start with, so a record's command is checked like the defaults. */
-const KNOWN_TOOLS = ["npm", "pnpm", "yarn", "bun", "npx", "pdm", "go", "docker", "deno", "supabase"] as const;
+const KNOWN_TOOLS = ["npm", "pnpm", "yarn", "bun", "npx", "pdm", "uv", "go", "docker", "deno", "supabase"] as const;
 
 export function runScript(packageManager: PackageManager, script: string, cwd: string): CommandSpec {
   return { command: packageManager, args: ["run", script], cwd, display: `${packageManager} run ${script}` };
@@ -253,9 +253,10 @@ function hasImportLinter(directory: string): boolean {
 
 function djangoDefault(project: VerifyProject, purpose: Purpose): ResolvedCommand | undefined {
   const cwd = project.backendDir;
+  const name = project.record?.pythonTool ?? "pdm";
   const pdm = (args: string[]): ResolvedCommand => ({
-    spec: { command: "pdm", args: ["run", ...args], cwd, display: `pdm run ${args.join(" ")}` },
-    requires: [tool("pdm", "to run the Django project's checks")],
+    spec: { command: name, args: ["run", ...args], cwd, display: `${name} run ${args.join(" ")}` },
+    requires: [tool(name, "to run the Django project's checks")],
     source: "default",
     needsDependencies: false,
   });
@@ -312,7 +313,7 @@ export function resolveCommand(project: VerifyProject, purpose: Purpose): Resolv
   const backend = project.backend;
   if (backend?.architecture === "server" && backend.stack === "django") return djangoDefault(project, purpose);
   if (backend?.architecture === "server" && backend.stack === "gin") return ginDefault(project, purpose);
-  return project.hasPackageJson ? nodeDefault(project, purpose) : undefined;
+  return project.hasPackageJson || project.backendScripts ? nodeDefault(project, purpose) : undefined;
 }
 
 /** The install command that reproduces the lockfile, for fixes. */

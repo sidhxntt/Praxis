@@ -6,6 +6,7 @@ import { componentNames, insertOperation, operationIds, pathItems, pathShape, re
 import { FieldSpec } from "../fields";
 import { kebabCase, pascalCase, resourceNames, snakeCase } from "../names";
 import { generatorClock, nextMigrationTimestamp } from "../prisma";
+import { gooseMigration, nextVersion } from "../../lifecycle/goProject";
 import { GeneratorProject } from "../project";
 import { recordFeature } from "../record";
 import { alreadyExists, anchorFile, finish, GeneratorOptions, wireAt } from "../shared";
@@ -27,7 +28,9 @@ import { GoResource, toGoFields } from "./model";
  *   migration  an empty <version>_<name>.up.sql and .down.sql
  *
  * Migrations are SQL (cmd/migrate applies them), so a resource needs no tool
- * to run: its CREATE TABLE is written from --fields.
+ * to run: its CREATE TABLE is written from --fields. An adopted project keeps
+ * its own migration tool (the record's migrationTool): with goose, each one is
+ * a single <version>_<name>.sql.
  */
 
 const MIGRATION_FILE = /^(\d+)_([a-z0-9_]+)\.(up|down)\.sql$/;
@@ -47,27 +50,92 @@ interface Migrations {
   names: string[];
   /** Tables the migrations create. */
   tables: Set<string>;
+  /** Of an adopted project; undefined for Praxis's own migrator. */
+  tool: "golang-migrate" | "goose" | undefined;
 }
 
 async function migrations(project: GeneratorProject, changes: ChangeSet): Promise<Migrations> {
   const dir = project.path(project.migrations);
+  const tool = project.record.architecture === "server" ? project.record.migrationTool?.name : undefined;
+  // An adopted project named its migrations itself.
+  const pattern = tool === "goose" ? /^\d+_.+(?<!\.up|\.down)\.sql$/ : tool ? /^\d+_.+\.(up|down)\.sql$/ : MIGRATION_FILE;
+  const up = tool === "goose" ? ".sql" : ".up.sql";
   let files: string[] = [];
   try {
-    files = (await readdir(changes.absolute(dir))).filter((file) => MIGRATION_FILE.test(file)).sort();
+    files = (await readdir(changes.absolute(dir))).filter((file) => pattern.test(file)).sort();
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
-  const names = files.filter((file) => file.endsWith(".up.sql")).map((file) => file.replace(/\.up\.sql$/, ""));
+  const names = files.filter((file) => file.endsWith(up)).map((file) => file.slice(0, -up.length));
   const tables = new Set<string>();
-  for (const file of files.filter((item) => item.endsWith(".up.sql"))) {
+  for (const file of files.filter((item) => item.endsWith(up))) {
     const sql = (await changes.read(`${dir}/${file}`)) ?? "";
-    for (const match of sql.matchAll(/\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([a-z_][a-z0-9_]*)"?/gi)) tables.add(match[1].toLowerCase());
+    for (const match of sql.matchAll(/\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([a-z_][a-z0-9_]*)"?(?:\."?([a-z_][a-z0-9_]*)"?)?/gi)) tables.add((match[2] ?? match[1]).toLowerCase());
   }
-  return { dir, names, tables };
+  return { dir, names, tables, tool };
 }
 
+/** Writes a migration the way the project's tool reads it, and gives the file that applies it. */
+async function createMigration(changes: ChangeSet, { dir, tool }: Migrations, name: string, up: string, down: string): Promise<string> {
+  if (tool === "goose") {
+    await changes.create(`${dir}/${name}.sql`, gooseMigration(up, down));
+    return `${dir}/${name}.sql`;
+  }
+  await changes.create(`${dir}/${name}.up.sql`, up);
+  await changes.create(`${dir}/${name}.down.sql`, down);
+  return `${dir}/${name}.up.sql`;
+}
+
+const upFile = ({ dir, tool }: Migrations, name: string) => `${dir}/${name}${tool === "goose" ? "" : ".up"}.sql`;
+
 function migrationVersion(existing: Migrations, options: GeneratorOptions): string {
-  return nextMigrationTimestamp(existing.names, options.now ?? generatorClock());
+  const now = options.now ?? generatorClock();
+  return existing.tool ? nextVersion(existing.names.map((name) => `${name}.sql`), now) : nextMigrationTimestamp(existing.names, now);
+}
+
+/** An adopted project checks who asks in its own way, which nothing here knows. */
+function openRoutes(project: GeneratorProject): string[] {
+  const adopted = project.record.architecture === "server" && project.record.migrationTool !== undefined;
+  return adopted ? ["What this wrote checks no session: anybody can call it. Put this application's own check before it, as its other routes have (AGENTS.md)."] : [];
+}
+
+/**
+ * Adds an import the code that goes into this file needs, when it is not
+ * there: a module Praxis wrote has them all, one that was adopted may not. It
+ * goes where gofmt keeps it, by path among its own kind.
+ */
+export function withImport(text: string, importPath: string, name: string): string {
+  const entry = /^[ \t]*(?:import[ \t]+)?(?:([\w.]+)[ \t]+)?"([^"]+)"[ \t]*(?:\/\/.*)?$/;
+  const lines = text.split("\n");
+  const code = lines.findIndex((line) => /^(?:func|type|var|const)\b/.test(line));
+  const top = code < 0 ? lines.length : code;
+  const found = lines.slice(0, top).map((line) => entry.exec(line));
+  if (found.some((match) => match?.[2] === importPath && (match[1] ?? name) === name)) return text;
+  const own = importPath.split("/").pop() === name ? `"${importPath}"` : `${name} "${importPath}"`;
+  const open = lines.slice(0, top).findIndex((line) => /^import\s*\($/.test(line.trimEnd()));
+  if (open < 0) {
+    const last = found.reduce((most, match, index) => (match ? index : most), -1);
+    const at = last >= 0 ? last : lines.findIndex((line) => /^package\s/.test(line));
+    lines.splice(at + 1, 0, ...(last >= 0 ? [] : [""]), `import ${own}`);
+    return lines.join("\n");
+  }
+  const close = lines.findIndex((line, index) => index > open && /^\)/.test(line));
+  /** The standard library's paths have no dot in their first part. */
+  const kind = (target: string) => (!target.split("/")[0].includes(".") ? "standard" : target.split("/").slice(0, 3).join("/"));
+  let place: number | undefined;
+  for (let index = open + 1; index < close; index += 1) {
+    const target = entry.exec(lines[index])?.[2];
+    if (target === undefined || kind(target) !== kind(importPath)) continue;
+    if (target > importPath) {
+      place ??= index;
+      break;
+    }
+    place = index + 1;
+  }
+  if (place !== undefined) lines.splice(place, 0, `\t${own}`);
+  else if (kind(importPath) === "standard") lines.splice(open + 1, 0, `\t${own}`, ...(open + 1 < close ? [""] : []));
+  else lines.splice(close, 0, ...(open + 1 < close ? [""] : []), `\t${own}`);
+  return lines.join("\n");
 }
 
 /** Imports one of the project's packages in a group of its own, so gofmt keeps the file as it is. */
@@ -102,7 +170,7 @@ function openapiModel(model: GoResource): ResourceModel {
 export async function ginResource(project: GeneratorProject, feature: string, specs: FieldSpec[], options: GeneratorOptions): Promise<GeneratorResult> {
   const names = resourceNames(feature);
   const changes = new ChangeSet(project.root, project.served);
-  const notes: string[] = [];
+  const notes = openRoutes(project);
   const moduleDir = `${project.modulesRoot}/${feature}`;
   if (project.features.includes(feature)) {
     throw alreadyExists(project.path(moduleDir), `A resource is generated once; add a route to it with: praxiflow add endpoint ${feature} <METHOD> <path>.`);
@@ -133,12 +201,10 @@ export async function ginResource(project: GeneratorProject, feature: string, sp
   // The migration.
   const migrationName = `create_${feature}`;
   const reused = existing.names.find((name) => name.endsWith(`_${migrationName}`));
-  if (reused) throw alreadyExists(`${existing.dir}/${reused}.up.sql`, "Remove it, or choose another resource name.");
+  if (reused) throw alreadyExists(upFile(existing, reused), "Remove it, or choose another resource name.");
   const version = migrationVersion(existing, options);
   const migrate = project.record.commands.migrate ?? "go run ./cmd/migrate";
-  const upFile = `${existing.dir}/${version}_${migrationName}.up.sql`;
-  await changes.create(upFile, renderUpMigration(model, migrate));
-  await changes.create(`${existing.dir}/${version}_${migrationName}.down.sql`, renderDownMigration(model));
+  const migrationFile = await createMigration(changes, existing, `${version}_${migrationName}`, renderUpMigration(model, migrate), renderDownMigration(model));
 
   // The OpenAPI document.
   const openapiFile = project.path(project.openapi);
@@ -183,7 +249,7 @@ export async function ginResource(project: GeneratorProject, feature: string, sp
     summary: {
       routes: [`GET ${collection}`, `POST ${collection}`, `GET ${collection}/{id}`, `PATCH ${collection}/{id}`, `DELETE ${collection}/{id}`],
       model: M,
-      migration: upFile,
+      migration: migrationFile,
     },
     notes,
     nextSteps: [
@@ -323,6 +389,9 @@ export async function ginEndpoint(project: GeneratorProject, feature: string, ro
     "",
   );
   await wireAt(changes, file("handler.go"), "handlers", handler, "the handler goes there");
+  const http = `${await goModule(project, changes)}/internal/http`;
+  await changes.update(file("handler.go"), withImport(withImport((await changes.read(file("handler.go")))!, "net/http", "http"), http, "httpx"));
+  await changes.update(file("service.go"), withImport((await changes.read(file("service.go")))!, "context", "context"));
   const ginPath = `/${route.segments.map((segment) => (typeof segment === "string" ? segment : `:${segment.param}`)).join("/")}`;
   await wireAt(changes, file("module.go"), "endpoints", [`api.${route.method}("${ginPath}", h.${op})`], "the route goes there");
 
@@ -356,7 +425,7 @@ export async function ginEndpoint(project: GeneratorProject, feature: string, ro
   return finish("endpoint", project, changes, options, {
     module: feature,
     summary: { routes: [servedRoute] },
-    notes: [],
+    notes: openRoutes(project),
     nextSteps: [
       `Write the endpoint's logic in ${file("service.go")} (${Op}), its request and response in ${file("dto.go")} and ${openapiFile}, and its test in ${testFile}.`,
       `Check the project: ${project.record.commands.verify}`,
@@ -490,25 +559,23 @@ export async function ginMigration(project: GeneratorProject, migration: string,
   const changes = new ChangeSet(project.root, project.served);
   const existing = await migrations(project, changes);
   const reused = existing.names.find((name) => name.replace(/^\d+_/, "") === migration);
-  if (reused) throw alreadyExists(`${existing.dir}/${reused}.up.sql`, "A migration name is used once; choose another name for a new migration.");
+  if (reused) throw alreadyExists(upFile(existing, reused), "A migration name is used once; choose another name for a new migration.");
   const version = migrationVersion(existing, options);
   const migrate = project.record.commands.migrate ?? "go run ./cmd/migrate";
-  const up = `${existing.dir}/${version}_${migration}.up.sql`;
-  const down = `${existing.dir}/${version}_${migration}.down.sql`;
-  await changes.create(up, [
+  const goose = existing.tool === "goose";
+  const up = await createMigration(changes, existing, `${version}_${migration}`, [
     `-- Migration ${migration}, written by praxiflow add migration.`,
     "--",
-    "-- Write the SQL below. Migrations run in version order, once each, each in a transaction, with:",
+    `-- Write the SQL below${goose ? ", and how to undo it in the part for down" : ""}. Migrations run in version order, once each, each in a transaction, with:`,
     `--   ${migrate}`,
     "-- Never edit a migration that may have been applied somewhere: add a new one.",
     "SELECT 1;",
     "",
-  ].join("\n"));
-  await changes.create(down, [`-- Undoes ${migration}, for rolling back by hand (cmd/migrate never runs it).`, "SELECT 1;", ""].join("\n"));
+  ].join("\n"), [`-- Undoes ${migration}, for rolling back by hand (cmd/migrate never runs it).`, "SELECT 1;", ""].join("\n"));
   return finish("migration", project, changes, options, {
     module: null,
     summary: { migration: up },
     notes: [],
-    nextSteps: [`Write the SQL in ${up} (and how to undo it in ${down}).`, `Apply it: ${migrate}`, `Check the project: ${project.record.commands.verify}`],
+    nextSteps: [goose ? `Write the SQL in ${up}, and how to undo it.` : `Write the SQL in ${up} (and how to undo it in ${up.replace(/\.up\.sql$/, ".down.sql")}).`, `Apply it: ${migrate}`, `Check the project: ${project.record.commands.verify}`],
   });
 }

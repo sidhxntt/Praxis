@@ -737,7 +737,7 @@ const CONVEX: StackDescriptor = {
   }),
   generators: {
     resource: {
-      usage: 'resource <name> [--fields "title:string,price:number"]',
+      usage: 'resource <name> [--fields "title:string,price:int"]',
       writes: "the table and its indexes in schema.ts, <name>/{queries,mutations,internal,handler}.ts, handler.test.ts (owner CRUD, stranger refused, unauthenticated refused) and the record's features",
     },
     function: {

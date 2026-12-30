@@ -1,0 +1,9 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: shed
+      POSTGRES_PASSWORD: shed
+      POSTGRES_DB: shed
+    ports:
+      - "127.0.0.1:5432:5432"

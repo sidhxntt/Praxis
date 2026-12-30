@@ -8,7 +8,9 @@ import {
   serializeArchitectureRecord,
   STACK_DESCRIPTORS,
 } from "../../src/foundation";
+import { adoptedConvex, adoptedSupabase, isAdopted } from "../../src/foundation/adopted";
 import { matchesAnyGlob } from "../../src/foundation/glob";
+import { adoptedOn } from "../../src/foundation/record";
 import { INPUTS, KINDS, recordFor, VERSION } from "./fixtures";
 
 describe("buildArchitectureRecord", () => {
@@ -236,6 +238,57 @@ describe("validation and the JSON Schema", () => {
     }
     expect(() => parseArchitectureRecord({ ...recordFor("supabase"), apiPrefix: "/api" })).toThrow(/apiPrefix/);
     for (const kind of KINDS) expect(recordFor(kind)).not.toHaveProperty("apiPrefix");
+  });
+
+  describe("adopted, what a project had when it was adopted", () => {
+    const ADOPTED = {
+      supabase: { lastMigration: "20250110183000_photos.sql", functions: { "share-card": { verifyJwt: false } } },
+      convex: { functions: { "convex/tools.ts": { add: "memberMutation" }, "convex/http.ts": { "POST /hooks/box": "httpAction" } } },
+    };
+    const supabase = { ...recordFor("supabase"), adopted: ADOPTED.supabase };
+    const convex = { ...recordFor("convex"), adopted: ADOPTED.convex };
+
+    it("has the form of its platform, and each reader gets that of its own", () => {
+      for (const record of [supabase, convex]) {
+        const parsed = parseArchitectureRecord(JSON.parse(JSON.stringify(record)));
+        expect(parsed).toMatchObject({ adopted: record.adopted });
+        expect(validate(record), JSON.stringify(validate.errors)).toBe(true);
+        expect(parseArchitectureRecord(JSON.parse(serializeArchitectureRecord(parsed)))).toEqual(parsed);
+      }
+      const [onSupabase, onConvex] = [parseArchitectureRecord(supabase), parseArchitectureRecord(convex)];
+      expect([adoptedSupabase(onSupabase), adoptedConvex(onSupabase)]).toEqual([ADOPTED.supabase, undefined]);
+      expect([adoptedSupabase(onConvex), adoptedConvex(onConvex)]).toEqual([undefined, ADOPTED.convex]);
+      expect(isAdopted(onConvex, "convex/tools.ts", "add", "memberMutation")).toBe(true);
+      expect(isAdopted(onSupabase, "share-card", "verifyJwt", "false")).toBe(false);
+      // A name with a hyphen is one of Supabase's old functions; Convex gives a feature no such name.
+      expect(parseArchitectureRecord({ ...supabase, features: ["share-card"] }).features).toEqual(["share-card"]);
+      expect(() => parseArchitectureRecord({ ...convex, features: ["share-card"] })).toThrow(/Feature "share-card"/);
+    });
+
+    it("is refused in the form of the other platform, with both forms named", () => {
+      for (const [record, message] of [
+        [{ ...supabase, adopted: ADOPTED.convex }, /adopted: this is what a Convex project has \("functions" by file.*and "platform" is "supabase"\. A Supabase project has "lastMigration"/],
+        [{ ...convex, adopted: ADOPTED.supabase }, /adopted: this is what a Supabase project has \("lastMigration".*and "platform" is "convex"\. A Convex project has "functions" by file/],
+      ] as const) {
+        expect(() => parseArchitectureRecord(record)).toThrow(message);
+        // One line, not one for each key that differs.
+        let text = "";
+        try { parseArchitectureRecord(record); } catch (error) { text = (error as Error).message; }
+        expect(text.match(/^- /gm)).toHaveLength(1);
+        expect(validate(record)).toBe(false);
+      }
+      expect(adoptedOn("supabase", convex)).toBeUndefined();
+      expect(adoptedOn("convex", supabase)).toBeUndefined();
+    });
+
+    it("is checked field by field, and no server project has it", () => {
+      expect(() => parseArchitectureRecord({ ...supabase, adopted: { ...ADOPTED.supabase, lastMigration: "photos.sql" } })).toThrow(/adopted\.lastMigration: must be the file name of a migration/);
+      expect(() => parseArchitectureRecord({ ...supabase, adopted: { ...ADOPTED.supabase, since: "today" } })).toThrow(/adopted: .*since/);
+      expect(() => parseArchitectureRecord({ ...convex, adopted: {} })).toThrow(/adopted\.functions/);
+      expect(() => parseArchitectureRecord({ ...convex, adopted: { functions: { "../tools.ts": {} } } })).toThrow(/adopted/);
+      for (const adopted of Object.values(ADOPTED)) expect(() => parseArchitectureRecord({ ...recordFor("express"), adopted })).toThrow(/adopted/);
+      for (const kind of KINDS) expect(recordFor(kind)).not.toHaveProperty("adopted");
+    });
   });
 
   it("refuses a root or frontend folder outside the project", () => {

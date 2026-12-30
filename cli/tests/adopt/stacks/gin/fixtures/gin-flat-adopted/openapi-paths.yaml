@@ -1,0 +1,199 @@
+  /healthz:
+    get:
+      operationId: plainHealth
+      summary: The probe from before the API had a prefix
+      tags: [health]
+      responses:
+        "200":
+          description: The process is alive.
+          content:
+            text/plain:
+              schema:
+                type: string
+  /api/members:
+    post:
+      operationId: registerMember
+      summary: Register
+      tags: [members]
+      requestBody:
+        $ref: "#/components/requestBodies/Credentials"
+      responses:
+        "201":
+          description: The new member.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        default:
+          $ref: "#/components/responses/Refusal"
+  /api/login:
+    post:
+      operationId: login
+      summary: Sign in
+      tags: [members]
+      requestBody:
+        $ref: "#/components/requestBodies/Credentials"
+      responses:
+        "200":
+          description: A token for the Authorization header.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, member]
+                properties:
+                  token:
+                    type: string
+                  member:
+                    $ref: "#/components/schemas/Member"
+        default:
+          $ref: "#/components/responses/Refusal"
+  /api/tools:
+    get:
+      operationId: listTools
+      summary: The newest tools
+      tags: [tools]
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: The tools.
+          headers:
+            X-Total-Count:
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tools]
+                properties:
+                  tools:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Tool"
+        default:
+          $ref: "#/components/responses/Refusal"
+    post:
+      operationId: addTool
+      summary: Add a tool (admin)
+      tags: [tools]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                  maxLength: 80
+                dailyFee:
+                  type: integer
+                  minimum: 0
+                  maximum: 5000
+      responses:
+        "201":
+          description: The new tool.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tool"
+        default:
+          $ref: "#/components/responses/Refusal"
+  /api/tools/{id}:
+    get:
+      operationId: getTool
+      summary: One tool
+      tags: [tools]
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "200":
+          description: The tool.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tool"
+        default:
+          $ref: "#/components/responses/Refusal"
+  /api/tools/{id}/loans:
+    post:
+      operationId: borrowTool
+      summary: Borrow a tool
+      tags: [loans]
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                days:
+                  type: integer
+                  minimum: 1
+                  maximum: 30
+                  default: 7
+      responses:
+        "201":
+          description: The loan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Loan"
+        default:
+          $ref: "#/components/responses/Refusal"
+  /api/loans:
+    get:
+      operationId: listLoans
+      summary: One's own loans, and every loan for an admin
+      tags: [loans]
+      responses:
+        "200":
+          description: The loans, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [loans]
+                properties:
+                  loans:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Loan"
+        default:
+          $ref: "#/components/responses/Refusal"
+  /api/loans/{id}/return:
+    post:
+      operationId: returnTool
+      summary: Give a tool back
+      tags: [loans]
+      parameters:
+        - $ref: "#/components/parameters/PathId"
+      responses:
+        "200":
+          description: What it cost.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, returnedAt, lateFee]
+                properties:
+                  id:
+                    type: string
+                  returnedAt:
+                    type: string
+                    format: date-time
+                  lateFee:
+                    type: integer
+        default:
+          $ref: "#/components/responses/Refusal"

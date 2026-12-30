@@ -1,8 +1,10 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { hasDesignKit } from "../agentDocs/designKit";
 import { ARCHITECTURE_RECORD_FILE, ArchitectureInputError, parseArchitectureRecord } from "../foundation/record";
 import { apiPrefixOf, withApiPrefix } from "../foundation/model";
 import { ArchitectureRecord } from "../foundation/types";
+import { onlyPythonCache } from "../generator/foundation";
 import { CONFIG_FILE, findProjectRoot, ProjectNotFoundError } from "../lifecycle/project";
 import { GeneratorError, GeneratorKind } from "./types";
 
@@ -19,6 +21,8 @@ export interface GeneratorProject {
   record: ArchitectureRecord;
   /** The name in praxis.config.json, for the agent files' headings. */
   name: string | undefined;
+  /** Whether the agent files point at the design kit (agentDocs/designKit.ts). */
+  designKit?: boolean;
   /** Project-relative path of a backend-relative one. */
   path(backendPath: string): string;
   /** Absolute path of the backend folder. */
@@ -80,8 +84,10 @@ export async function loadGeneratorProject(start: string, generator: GeneratorKi
     throw new GeneratorError("not_available", `${ARCHITECTURE_RECORD_FILE} does not list the ${generator} generator for this project.`);
   }
   let name: string | undefined;
+  let designKit = true;
   try {
-    const config = JSON.parse(await readFile(path.join(root, CONFIG_FILE), "utf8")) as { name?: unknown };
+    const config = JSON.parse(await readFile(path.join(root, CONFIG_FILE), "utf8")) as { name?: unknown; exclude?: unknown };
+    designKit = hasDesignKit(config.exclude);
     name = typeof config.name === "string" ? config.name : undefined;
   } catch {
     name = undefined;
@@ -92,6 +98,7 @@ export async function loadGeneratorProject(start: string, generator: GeneratorKi
     root,
     record,
     name,
+    designKit,
     path: join,
     backendDir: path.join(root, ...backendRoot.split("/").filter(Boolean)),
     modulesRoot: record.moduleRules.root,
@@ -105,8 +112,10 @@ export async function loadGeneratorProject(start: string, generator: GeneratorKi
   // Only folders that can be features: Python's __pycache__, dot folders and the
   // record's excluded folders (Convex's _generated and _shared) are not.
   const exclude = new Set(record.moduleRules.exclude);
-  project.features = (await folders(path.join(project.backendDir, ...project.modulesRoot.split("/"))))
-    .filter((name) => !exclude.has(name) && /^[a-z][a-z0-9_]*$/.test(name));
+  const modules = path.join(project.backendDir, ...project.modulesRoot.split("/"));
+  for (const name of await folders(modules)) {
+    if (!exclude.has(name) && /^[a-z][a-z0-9_]*$/.test(name) && !(await onlyPythonCache(path.join(modules, name)))) project.features.push(name);
+  }
   return project;
 }
 

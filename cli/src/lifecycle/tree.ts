@@ -1,3 +1,4 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -198,4 +199,18 @@ export function isLockfile(relative: string): boolean {
     "uv.lock",
     "poetry.lock",
   ].includes(name);
+}
+
+/**
+ * Where a project installs its dependencies: at its root, or in backend/ and
+ * frontend/ when each has a lockfile of its own, as an adopted project may.
+ */
+export function installFolders(root: string): string[] {
+  try {
+    if ((JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")) as { workspaces?: unknown }).workspaces !== undefined) return [""];
+  } catch {
+    // No package.json at the root, or none that a package manager reads.
+  }
+  const apart = ["backend", "frontend"].filter((folder) => existsSync(path.join(root, folder, "package.json")) && readdirSync(path.join(root, folder)).some(isLockfile));
+  return apart.length === 2 ? apart : [""];
 }

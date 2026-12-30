@@ -13,6 +13,7 @@ import { DEFAULT_API_PREFIX } from "../foundation/types";
 import { resolveModules } from "../config/resolver";
 import { PraxisConfig } from "../config/schema";
 import { isProvenanceFile } from "./fingerprints";
+import { GoShape, goShape, goTree, withGoModule } from "./goProject";
 import { createPathMatcher, readTree, Tree } from "./tree";
 
 export const CONFIG_FILE = "praxis.config.json";
@@ -119,6 +120,8 @@ export interface Foundation {
   modules: string[];
   /** The prefix the tree serves the API under; planned contributions need the same (servedPlan). */
   apiPrefix: string;
+  /** Gin: the Go module and the migration tool the tree was written for, when they are the project's own; the same for servedPlan. */
+  go?: GoShape;
   dispose(): Promise<void>;
 }
 
@@ -135,9 +138,9 @@ function servedTree(tree: Tree, prefix: string): Tree {
 }
 
 /** A plan's contributions with "/api/v1" as the project's prefix, so what a module wires in matches the served tree. */
-export function servedPlan(plan: ProjectPlan, prefix: string): ProjectPlan {
-  if (prefix === DEFAULT_API_PREFIX) return plan;
-  const served = (text: string) => withApiPrefix(text, prefix);
+export function servedPlan(plan: ProjectPlan, { apiPrefix: prefix, go }: Pick<Foundation, "apiPrefix" | "go">): ProjectPlan {
+  if (prefix === DEFAULT_API_PREFIX && !go) return plan;
+  const served = (text: string) => withGoModule(withApiPrefix(text, prefix), go);
   return {
     ...plan,
     contributions: plan.contributions.map((item) => {
@@ -194,11 +197,14 @@ export async function composeFoundation(
         upgradedFrom: options.upgradedFrom,
       }),
     });
+    const go = options.projectRoot && config.projectType === "pro-backend" && config.pro.stack === "go-gin" ? await goShape(options.projectRoot, config.name) : undefined;
+    const tree = servedTree(await readTree(directory), apiPrefix);
     return {
       directory,
-      tree: servedTree(await readTree(directory), apiPrefix),
+      tree: go ? goTree(tree, go) : tree,
       modules,
       apiPrefix,
+      ...(go ? { go } : {}),
       dispose: () => rm(parent, { recursive: true, force: true }),
     };
   } catch (error) {

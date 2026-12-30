@@ -1,3 +1,4 @@
+import { createPathMatcher } from "../lifecycle/tree";
 import { bullets, code } from "./markdown";
 
 /*
@@ -13,6 +14,9 @@ export const DESIGN_KIT_SKILLS = ".claude/skills";
 export const DESIGN_KIT_GUIDES = "docs/agents";
 /** A file every project with the kit has; the frontend-only renderer looks for it. */
 export const DESIGN_KIT_PROBE = `${DESIGN_KIT_SKILLS}/web-design/SKILL.md`;
+
+/** False for an adopted project that does without the kit: the exclude list of praxis.config.json covers it. */
+export const hasDesignKit = (exclude: unknown): boolean => !createPathMatcher(Array.isArray(exclude) ? exclude.map(String) : [])(DESIGN_KIT_PROBE);
 
 /** DESIGN.md's path from the repository root, for a frontend in `frontend` ("" at the root). */
 export function designFile(frontend: string): string {

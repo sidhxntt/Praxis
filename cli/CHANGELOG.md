@@ -2,6 +2,56 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## 2.8.0 — 2026-12-30
+
+### Added
+
+- **`praxiflow adopt` takes an Express backend together with its frontend** (Next.js, Vite with React, Vue, Astro or Angular), in two folders or in one package. The backend is moved as before. The frontend's code stays what it is: adopt compares every file, page and request, and what its build writes, with the old code. In a repository that also holds other projects, `adopt --check` says how to ask for the two together with `--config`; `--project server` still adopts the backend alone.
+- `praxiflow adopt` on Express lists limits that came with Praxis's own files and that the old API did not have: on database queries and connections, the HTTP timeouts, a start that needs the database, and proxies that are no longer trusted. They are under "Code to read", and the steps say how to keep what the old code had.
+- **`praxiflow adopt` brings an existing Supabase backend onto the Praxis architecture, in place.** It starts a Supabase of its own from a copy of the project, records what the Edge Functions answer and the whole database (every table, column, constraint, index, policy, grant, function, trigger, bucket, publication and extension), and compares both in every later stage. Migrations, access rules, `verify_jwt` and the functions' addresses stay exactly as they are; what looks unsafe is reported to you, never changed. A project in a folder of a larger repository works too: `--project backend`.
+- **`praxiflow adopt` brings an existing Convex backend onto the Praxis architecture, in place**, also with a frontend beside it, which stays as it is. Every function keeps its path, its builder and its validators: the file that registers it stays, and its code moves to a feature's `handler.ts`. The checks run the project on a local Convex backend without an account and compare its functions, HTTP routes, tables, indexes and scheduled jobs exactly with the old code's. It needs Convex 1.39 or later, functions in TypeScript, a schema and committed generated code.
+  - The list of code to read compares every statement: another index, table, field or bound in a query, an owner taken from the arguments, a wrapped value, a new Zod rule and a changed order are all on it.
+  - adopt never runs a build, test or install script that works on a deployment (`adopt/deployment-command`). For `convex deploy --cmd "..."` it takes the inner command.
+- **`praxiflow adopt` brings an existing Gin backend onto the Praxis architecture, in place**: Go 1.25 or newer, Gin 1.9 or newer and pgx 5.5 or newer on PostgreSQL, with goose or golang-migrate. The project keeps its Go module path, its migration tool and that tool's table. adopt compares the answers, the database schema, the HTTP server's timeouts, Gin's settings and the database pool with the old code, stops when a part of Praxis's baseline is turned on that the API did not have, and lists every condition, calculation, query and message that changed.
+  - `praxis.architecture.json` has an optional `migrationTool` for such a project (`name`, `table` and `atStart`), and `praxiflow add` writes later migrations in that tool's format, numbered the way the project numbers them.
+- **`praxiflow adopt` brings an existing Django API onto the Praxis architecture, in place**: Django 6 with Django REST framework and psycopg 3 on PostgreSQL, installed with uv or PDM. Every app keeps its label, so its tables and its recorded migrations stay what they are. Besides every answer, adopt records the database's tables, the applied migrations, the URL patterns, who may ask for each and a hash of every setting, and compares them in every later stage.
+  - An adopted project keeps uv. `praxis.architecture.json` names it (`pythonTool`), and `verify`, the generators, `doctor` and the agent files use its commands.
+  - `praxis.architecture.json` can list `legacyModules`: files that stay at an old address because an applied migration or a host names them. `doctor --architecture` fails when one has code of its own (`legacy-module`), and `explain` says that it stays where it is.
+- `praxis.architecture.json` has an optional field `adopted` for a project that was adopted, in the form of its platform: on Supabase its last old migration and its old functions, on Convex the functions of each file with what they were made with. `doctor --architecture` and `verify` report what they say about those as notes, one for all old migrations without a header, and hold later migrations and functions to the rules.
+
+### Changed
+
+- `praxiflow adopt` lists every npm script that changed, not only the start commands, and every new migration that is not Praxis's own.
+- `praxiflow adopt` no longer asks for routes in a module that only has background jobs. The first decision record no longer says that an adopted project has no authentication.
+- `praxiflow verify` and `praxiflow add` work on a full-stack Node project whose `backend/` and `frontend/` each have a lockfile of their own.
+- The agent files of a project that has the design kit on its `exclude` list no longer point at it. `doctor` no longer takes a hosting file on that list for a module that was not declared, and no longer asks `.env.example` for a variable the project's configuration does not read.
+- `praxiflow verify`, `adopt` and the generators start a local Supabase once more when a container was not healthy in time; `verify` and `adopt` then say that the computer may be busy.
+- `doctor` no longer asks for a script of `package.json` that only runs files listed under `exclude`, and no longer reads a file in `supabase/migrations` that the Supabase CLI skips.
+- The list of code to read that `adopt` gives names conditions that were turned round and one lost `trim()` among several, follows code into a new helper that has the name of an old function, and shows the names of environment variables in full.
+- `verify` and the Convex generators keep the components in `convex/_generated/api.d.ts`, accept the generated code of Convex 1.39 to 1.43, and skip the files Convex skips. `verify` gives its local backend more time, so a busy machine does not fail correct code.
+- `praxiflow add` on Convex adds every import its tests use, and works in files with single quotes or without semicolons.
+- On an adopted Gin project, `praxiflow add resource` and `add endpoint` say that the new routes check no session.
+- `praxiflow add resource` on Django writes a test that works with the project's own user model, refers to an adopted app by its label and to rows with a number as their key, and chooses the model that is called like the feature.
+- `adopt` lists more of what a move may have lost: an attribute of a class such as `permission_classes`, a field that is set, a field of a new row, a key of an answer, what a list is sorted by, and a call that now comes from another module (`secrets.choice` and `random.choice`).
+- `doctor` takes a variable that a Django project's `.env.example` shows as a comment for listed.
+
+### Fixed
+
+- `praxiflow verify` gives the Docker Compose project a name that also stands for the project's folder. Two runs for projects of the same name on one computer stopped each other's database.
+- **Security: a stored `Idempotency-Key` answer could go to someone who was not signed in.** On Gin projects with sign-in, and on any server backend whose own sign-in only its routes check, every key belonged to "anonymous": a caller who sent another person's key with the same request got that person's stored answer. A key now belongs to the signed-in user or, where Praxis does not know one, to the exact `Authorization` and `Cookie` headers. New Express and Django projects with Praxis's own sign-in were not affected. `praxiflow upgrade` updates `internal/http/idempotency.go`, `src/http/middleware/idempotency.ts` and `core/http/middleware.py` in an existing project when you have not edited them.
+- `praxiflow adopt` on Express tells your agent to leave Praxis's idempotency middleware out, unless you want it.
+- Express projects: the error handler compiles beside packages that type request ids more widely, such as pino-http.
+- `praxiflow verify` on Supabase uses free ports also when `supabase/config.toml` leaves them out, gives every CLI command the values that file reads with `env(...)`, gives an Auth hook the port of its own copy and a secret in the right form, and names files correctly when the temporary folder is a link.
+- The example of `add resource` in the agent files of Convex projects used a field type that does not exist (`price:number`, now `price:int`). Run `praxiflow sync` to take it over.
+- `doctor` said that any client can send a Convex function anything when only its `returns` validator was missing.
+- On a Gin project whose module was renamed (`make module`), `praxiflow add` writes imports with the project's own module path.
+- On Gin, `praxiflow add endpoint` adds the imports its code needs when a module does not have them.
+- `praxiflow add` refuses a capability on an adopted Gin project that has a table or a migration of the same name.
+- Django projects stop their adapters cleanly when a WSGI process exits; `config/wsgi.py` logged an error for each one before.
+- `praxiflow add resource` on Django no longer writes `undefined` into the test of a resource with a required reference, and knows a UUID key that comes from a base class.
+- A folder in `modules/` that holds only Python's cache is no longer taken for a feature.
+- `adopt` records the 500 that gunicorn answers on Python 3.14 when Django's own error page fails. It was seen as a 502.
+
 ## 2.7.0 — 2026-12-30
 
 ### Added

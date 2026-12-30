@@ -16,7 +16,9 @@ import {
   layerDocAnchor,
   layerKnowledge,
   projectPath,
+  withMigrationTool,
 } from "./model";
+import { forPythonTool } from "./pythonTool";
 import { ARCHITECTURE_RECORD_FILE } from "./record";
 import { SERVERLESS_LAYOUT_STATEMENT, STACK_DESCRIPTORS } from "./stacks";
 import { ArchitectureLayer, ArchitectureRecord, backendKind, FolderNote } from "./types";
@@ -24,6 +26,8 @@ import { ArchitectureLayer, ArchitectureRecord, backendKind, FolderNote } from "
 export interface RenderOptions {
   /** The project's name, for headings. */
   projectName?: string;
+  /** False when the project does without the design kit a frontend comes with (hasDesignKit). */
+  designKit?: boolean;
 }
 
 export const DECISIONS_DIRECTORY = "docs/decisions";
@@ -189,9 +193,21 @@ export function moduleRuleLines(record: ArchitectureRecord): string[] {
   return moduleRules(record).all;
 }
 
+/** The stack's own rules, in this project's words. */
+const ruleLines = (record: ArchitectureRecord): string[] => STACK_DESCRIPTORS[backendKind(record)].rules.map((rule) => withMigrationTool(rule, record));
+
+/** Django: the text above is written for PDM, and a project may use another tool. */
+const forTool = (record: ArchitectureRecord, text: string): string => (record.architecture === "server" ? forPythonTool(text, record.pythonTool) : text);
+
+/** The files at old addresses that an adopted Django project keeps. */
+const legacyRules = (record: ArchitectureRecord): string[] => (record.architecture === "server" && record.legacyModules?.length
+  ? [`${list(record.legacyModules.map(code))} only import from the new place: an applied migration, a host's start command or DJANGO_SETTINGS_MODULE names the old one. Keep them, and write no code there.`]
+  : []);
+
 /** The stack's own rules, as the ones a check enforces and the ones that are guidance. */
 function stackRules(record: ArchitectureRecord): { checked: string[]; guidance: string[] } {
-  const { rules, checkedRules } = STACK_DESCRIPTORS[backendKind(record)];
+  const { checkedRules } = STACK_DESCRIPTORS[backendKind(record)];
+  const rules = ruleLines(record);
   return {
     checked: rules.filter((_, index) => checkedRules.includes(index)),
     guidance: [
@@ -241,8 +257,8 @@ function enforcementLines(record: ArchitectureRecord): string[] {
 export function renderAgentsMd(record: ArchitectureRecord, options: RenderOptions = {}): string {
   const descriptor = STACK_DESCRIPTORS[backendKind(record)];
   const notes = record.folderNotes.map((note) => `${code(projectPath(record, note.path))}: ${note.layer} layer`);
-  const folder = record.architecture === "server" ? record.folder : undefined;
-  return document([
+  const { folder } = record;
+  return forTool(record, document([
     title("AGENTS.md", options),
     `Instructions for coding agents (and people) working in ${folder ? code(`${folder}/`) : "this repository"}. Praxis ${record.praxisVersion} wrote this file from ${code(ARCHITECTURE_RECORD_FILE)}, the machine-readable architecture record. ${code(`${praxis(record)} sync`)} rewrites it when the record changes and leaves it alone once you edit it by hand (${code(`${praxis(record)} sync --force`)} rewrites it anyway). ${code("ARCHITECTURE.md")} explains the layout.`,
     mentionsHowToWork(record.praxisVersion) && howToWork(record.praxisVersion),
@@ -268,8 +284,8 @@ export function renderAgentsMd(record: ArchitectureRecord, options: RenderOption
       .join("\n\n"),
     "## Rules",
     ...(checksPassedDatabase(record.praxisVersion)
-      ? [CHECKED, bullets([...moduleRules(record).checked, ...stackRules(record).checked]), GUIDANCE, bullets([...moduleRules(record).guidance, ...stackRules(record).guidance])]
-      : [bullets([...moduleRuleLines(record), ...descriptor.rules])]),
+      ? [CHECKED, bullets([...moduleRules(record).checked, ...stackRules(record).checked, ...legacyRules(record)]), GUIDANCE, bullets([...moduleRules(record).guidance, ...stackRules(record).guidance])]
+      : [bullets([...moduleRuleLines(record), ...ruleLines(record)])]),
     "## Contracts",
     contractsTable(record),
     "## Praxis anchors",
@@ -279,14 +295,14 @@ export function renderAgentsMd(record: ArchitectureRecord, options: RenderOption
     "## Folder notes",
     notes.length ? `Each of these folders has a ${code("README.md")} saying what belongs there:\n\n${bullets(notes)}` : "This project has no folder notes.",
     // foundation.design comes with every frontend (config/resolver.ts).
-    record.frontend !== null && designKitSection(record.frontend),
-    record.frontend !== null && templateChangeSection(record.praxisVersion, record.frontend),
+    record.frontend !== null && options.designKit !== false && designKitSection(record.frontend),
+    record.frontend !== null && options.designKit !== false && templateChangeSection(record.praxisVersion, record.frontend),
     "## Changing the architecture",
     bullets([
       `Change ${code(ARCHITECTURE_RECORD_FILE)} deliberately, then run ${code(`${praxis(record)} sync`)} to rewrite these files and the enforcement config.`,
       `Record why in ${code(`${DECISIONS_DIRECTORY}/`)}: copy ${code(DECISION_TEMPLATE_FILE)} to the next number.`,
     ]),
-  ]);
+  ]));
 }
 
 // ---------------------------------------------------------------------------
@@ -315,11 +331,11 @@ export function renderArchitectureMd(record: ArchitectureRecord, options: Render
   const intro = serverless
     ? `${SERVERLESS_LAYOUT_STATEMENT}\n\nThis project's backend is ${backendName(record)}. ${code(ARCHITECTURE_RECORD_FILE)} records the layers and rules below; Praxis ${record.praxisVersion} wrote this file from it.`
     : `This project's backend is ${backendName(record)}, built on Praxis's server layout: one composition root, typed config, platform adapters, an HTTP layer, and feature modules that own their transport, logic and data access. Django, Express and Gin share this contract in their own idioms. ${code(ARCHITECTURE_RECORD_FILE)} records the layers and rules below; Praxis ${record.praxisVersion} wrote this file from it.`;
-  return document([
+  return forTool(record, document([
     title("Architecture", options),
     intro,
     "## Layout",
-    [backendFolderNote(record), fence("text", descriptor.tree)].filter(Boolean).join("\n\n"),
+    [backendFolderNote(record), fence("text", descriptor.tree.map((line) => withMigrationTool(line, record)))].filter(Boolean).join("\n\n"),
     serverless && "## The platform model",
     serverless && SERVERLESS_MODEL[kind as "convex" | "supabase"].map((rule, index) => `${index + 1}. ${rule}`).join("\n"),
     "## Layers",
@@ -332,7 +348,7 @@ export function renderArchitectureMd(record: ArchitectureRecord, options: Render
     "## Stack conventions",
     ...(checksPassedDatabase(record.praxisVersion)
       ? [stackRules(record).checked.length > 0 && CHECKED, stackRules(record).checked.length > 0 && bullets(stackRules(record).checked), GUIDANCE, bullets(stackRules(record).guidance)]
-      : [bullets(descriptor.rules)]),
+      : [bullets(ruleLines(record))]),
     "## Contracts",
     contractsTable(record),
     "## Anchors",
@@ -343,20 +359,20 @@ export function renderArchitectureMd(record: ArchitectureRecord, options: Render
     bullets(enforcementLines(record)),
     "## Decisions",
     `Why the project is built this way: ${code(FIRST_DECISION_FILE)} and the records after it.`,
-  ]);
+  ]));
 }
 
 // ---------------------------------------------------------------------------
 // CLAUDE.md
 // ---------------------------------------------------------------------------
 
-export function renderClaudeMd(record: ArchitectureRecord): string {
+export function renderClaudeMd(record: ArchitectureRecord, options: RenderOptions = {}): string {
   return document([
     "Read @AGENTS.md before changing this project: it has the commands, the generators and the layer rules CI enforces. ARCHITECTURE.md explains the layout.",
     mentionsHowToWork(record.praxisVersion)
       ? `Follow "How to work here" in AGENTS.md by default: read docs/PRD.md if it exists, and run ${code(`${record.commands.verify} --fast`)} when a feature is done.`
       : `Before you finish, run ${code(record.commands.verify)} and fix every finding.`,
-    record.frontend !== null && designKitClaudeLines(record.frontend),
+    record.frontend !== null && options.designKit !== false && designKitClaudeLines(record.frontend),
   ]);
 }
 
@@ -381,7 +397,7 @@ export function renderFolderNote(record: ArchitectureRecord, note: FolderNote): 
   const knowledge = layerKnowledge(record, layer.id);
   const importers = importersOf(record, layer.id).map((item) => (item.access === "public" ? `${item.layer} (public entry only)` : item.layer));
   const generators = layer.generators.map((id) => code(generatorCommand(record, id)));
-  return document([
+  return forTool(record, document([
     heading,
     layer.description,
     knowledge?.belongs.length ? `Belongs here:\n\n${bullets(knowledge.belongs)}` : undefined,
@@ -393,7 +409,7 @@ export function renderFolderNote(record: ArchitectureRecord, note: FolderNote): 
       generators.length ? `Generators: ${generators.join(", ")}` : "No generator writes here; follow the patterns of the files beside this note.",
     ]),
     `Run ${code(`${praxis(record)} explain <path>`)} for the rules of any file. Praxis wrote this note from ${code(ARCHITECTURE_RECORD_FILE)}; ${code("praxiflow sync")} keeps it current. Details: ${code(layerDocAnchor(layer.id))}.`,
-  ]);
+  ]));
 }
 
 // ---------------------------------------------------------------------------
@@ -549,7 +565,7 @@ export function renderFoundationDocs(record: ArchitectureRecord, options: Founda
   const files: Record<string, string> = {
     "AGENTS.md": renderAgentsMd(record, options),
     "ARCHITECTURE.md": renderArchitectureMd(record, options),
-    "CLAUDE.md": renderClaudeMd(record),
+    "CLAUDE.md": renderClaudeMd(record, options),
     [FIRST_DECISION_FILE]: renderDecisionRecord(record, { ...options, ...options.decision }),
     [DECISION_TEMPLATE_FILE]: renderDecisionTemplate(),
   };

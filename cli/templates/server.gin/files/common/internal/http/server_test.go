@@ -277,6 +277,15 @@ func TestIdempotency(t *testing.T) {
 	require.Equal(t, http.StatusInternalServerError, f.do(http.MethodPost, APIPrefix+"/things", `{"name":"crash"}`, crash).Code)
 	require.Equal(t, 3, f.calls, "a 5xx was replayed instead of run again")
 
+	// Sign-in is checked on the route, after this middleware, so the credentials keep the answers apart.
+	calls := f.calls
+	for _, credentials := range []map[string]string{{"Authorization": "Bearer ada"}, {"Authorization": "Bearer grace"}, {"Cookie": "session=ada"}} {
+		credentials[IdempotencyKeyHeader] = "create-thing-a"
+		require.Empty(t, f.do(http.MethodPost, APIPrefix+"/things", `{"name":"a"}`, credentials).Header().Get(ReplayedHeader))
+		require.Equal(t, "true", f.do(http.MethodPost, APIPrefix+"/things", `{"name":"a"}`, credentials).Header().Get(ReplayedHeader))
+	}
+	require.Equal(t, calls+3, f.calls, "one caller got the answer to another")
+
 	invalid := f.do(http.MethodPost, APIPrefix+"/things", `{"name":"a"}`, map[string]string{IdempotencyKeyHeader: "has spaces"})
 	require.Equal(t, "invalid_idempotency_key", envelope(t, invalid).Code)
 	require.Equal(t, http.StatusCreated, f.do(http.MethodPost, APIPrefix+"/things", `{"name":"a"}`, nil).Code)

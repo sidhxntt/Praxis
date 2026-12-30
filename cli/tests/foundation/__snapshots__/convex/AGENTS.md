@@ -36,7 +36,7 @@ Run these from the repository root.
 
 | Command | Writes |
 | --- | --- |
-| `npx praxiflow@2.0.0 add resource <name> [--fields "title:string,price:number"]` | the table and its indexes in schema.ts, <name>/{queries,mutations,internal,handler}.ts, handler.test.ts (owner CRUD, stranger refused, unauthenticated refused) and the record's features |
+| `npx praxiflow@2.0.0 add resource <name> [--fields "title:string,price:int"]` | the table and its indexes in schema.ts, <name>/{queries,mutations,internal,handler}.ts, handler.test.ts (owner CRUD, stranger refused, unauthenticated refused) and the record's features |
 | `npx praxiflow@2.0.0 add function <feature> <name> --auth user\|webhook\|public\|operator [--kind query\|mutation\|action\|http]` | the function with its @praxis:auth marker, validators and auth helper, its handler function, a test and its env names in .env.example |
 | `npx praxiflow@2.0.0 add internal <feature> <name>` | an internal function and a test that clients cannot reach it |
 | `npx praxiflow@2.0.0 add job <feature> <name> --schedule "0 3 * * *"` | an internal function and its crons.ts entry |

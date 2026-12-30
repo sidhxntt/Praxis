@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { appendReadmeSection, frameworkAgentFiles } from "../agentDocs";
+import { hasDesignKit } from "../agentDocs/designKit";
 import { code } from "../agentDocs/markdown";
 import { CAPABILITY_IMPLICATIONS, Capability } from "../config/capabilities";
 import { asConfigV4 } from "../config/resolver";
@@ -20,8 +21,12 @@ import {
   serializeArchitectureRecord,
   stackDescriptor,
 } from "../foundation";
-import { apiShapeOf, canonicalArchitectureRecord, FEATURE_NAME } from "../foundation/record";
-import { backendKind, RecordedShape } from "../foundation/types";
+import { withAdoptedFunctions } from "../foundation/adopted";
+import { withMigrationTool } from "../foundation/model";
+import { forPythonTool, PythonTool } from "../foundation/pythonTool";
+import { adoptedOn, apiShapeOf, canonicalArchitectureRecord, FEATURE_NAME, withPythonTool } from "../foundation/record";
+import { AdoptedOn, AdoptedSupabase, backendKind, RecordedShape } from "../foundation/types";
+import { createPathMatcher, readTree } from "../lifecycle/tree";
 
 /**
  * foundation.core (spec 10.1, 10.5, 10.6): the architecture record and every
@@ -77,21 +82,27 @@ export function composesFoundation(modules: readonly string[]): boolean {
 
 export async function writeFoundation(staging: string, config: PraxisConfig, options: FoundationOptions): Promise<ArchitectureRecord> {
   const v4 = asConfigV4(config);
-  const features = [...(options.features ?? []), ...(options.projectRoot ? await projectFeatures(options.projectRoot, v4) : [])];
-  const composed = await foundationRecord(staging, v4, options.praxisVersion, features);
   // What an existing project serves where, and what it was upgraded from, is its own: kept, as its features are.
   const { upgradedFrom = options.upgradedFrom, ...shape } = options.projectRoot ? await recordedApiShape(options.projectRoot) : {} as RecordedShape;
+  const adopted = options.projectRoot ? await recordedAdoption(options.projectRoot, v4) : {};
+  const features = [...(options.features ?? []), ...(options.projectRoot ? await projectFeatures(options.projectRoot, v4, adopted.supabase) : [])];
+  const composed = await foundationRecord(staging, v4, options.praxisVersion, features, adopted.supabase);
   const record = canonicalArchitectureRecord({
-    ...composed,
-    ...(composed.architecture === "server" ? shape : {}),
+    ...(composed.architecture === "serverless" && composed.platform === "convex" && adopted.convex
+      ? await withAdoptedFunctions(composed, adopted.convex, features, (folder) => hasFile(options.projectRoot!, folder, composed.moduleRules.publicEntry))
+      : withPythonTool(composed, shape.pythonTool)),
+    ...(composed.architecture === "server" ? shape : shape.folder ? { folder: shape.folder } : {}),
+    ...(adopted.supabase ? { adopted: adopted.supabase } : {}),
     // Supabase has no check that reads it.
     ...(upgradedFrom && backendKind(composed) !== "supabase" ? { upgradedFrom } : {}),
   } as ArchitectureRecord);
+  if (record.architecture === "server" && record.migrationTool) record.layers = record.layers.map((layer) => ({ ...layer, description: withMigrationTool(layer.description, record) }));
   const backend = v4.backend!;
   const files: Record<string, string> = {
     [ARCHITECTURE_RECORD_FILE]: serializeArchitectureRecord(record),
     ...renderFoundationDocs(record, {
       projectName: v4.name,
+      designKit: hasDesignKit(v4.exclude),
       decision: {
         date: options.decisionDate ?? generationDate(),
         reasons: backend.architecture === "server" ? decisionReasons(v4, backend) : serverlessDecisionReasons(v4, backend),
@@ -113,7 +124,20 @@ export async function writeFoundation(staging: string, config: PraxisConfig, opt
     await writeFile(target, contents);
   }
   await appendReadmeSection(staging, config, foundationReadmeSection(record), options.praxisVersion);
+  if (shape.pythonTool === "uv") await rewriteForPythonTool(staging, shape.pythonTool);
   return record;
+}
+
+const hasFile = (...parts: Array<string | null>): Promise<boolean> =>
+  readFile(path.join(...parts.map((part) => part ?? ""))).then(() => true, () => false);
+
+/** The templates are written for PDM: every file of a project with another tool names that one. */
+async function rewriteForPythonTool(staging: string, tool: PythonTool): Promise<void> {
+  for (const [file, { contents }] of await readTree(staging)) {
+    const text = contents.toString("utf8");
+    const written = forPythonTool(text, tool, file);
+    if (written !== text) await writeFile(path.join(staging, ...file.split("/")), written);
+  }
 }
 
 /**
@@ -127,6 +151,7 @@ async function foundationRecord(
   v4: PraxisConfigV4,
   praxisVersion: string,
   recorded: readonly string[],
+  adopted?: AdoptedSupabase,
 ): Promise<ArchitectureRecord> {
   const backend = v4.backend;
   const packageManager = v4.packageManager ?? "npm";
@@ -144,10 +169,13 @@ async function foundationRecord(
     });
   }
   if (backend?.architecture === "serverless") {
+    const leftOut = createPathMatcher(v4.exclude ?? []);
     return buildArchitectureRecord({
       platform: backend.platform,
       capabilities: backend.capabilities.resolved,
-      features: [...new Set([...(await serverlessFeatures(staging, backend.platform)), ...recorded])],
+      // A function the project does without (exclude in praxis.config.json) is none of its features.
+      features: [...new Set([...(await serverlessFeatures(staging, backend.platform)).filter((name) => !leftOut(`${stackDescriptor(backend.platform).moduleRules.root}/${name}/index.ts`)), ...recorded])],
+      adopted,
       praxisVersion,
       packageManager,
       root: "",
@@ -177,14 +205,14 @@ async function serverlessFeatures(staging: string, platform: ServerlessBackend["
  * project's backend folder (backend/ for a full-stack Express project, the
  * root otherwise); none for a stack without a foundation record.
  */
-async function projectFeatures(projectRoot: string, v4: PraxisConfigV4): Promise<string[]> {
+async function projectFeatures(projectRoot: string, v4: PraxisConfigV4, adopted?: AdoptedSupabase): Promise<string[]> {
   const backend = v4.backend;
   if (backend?.architecture === "server") {
     const root = v4.shape === "fullstack" ? "backend" : "";
     return (await discoverFeatures(path.join(projectRoot, root), stackDescriptor(backend.stack).moduleRules)).features;
   }
   if (backend?.architecture === "serverless") {
-    return (await discoverFeatures(projectRoot, stackDescriptor(backend.platform).moduleRules)).features;
+    return (await discoverFeatures(projectRoot, stackDescriptor(backend.platform).moduleRules, adopted)).features;
   }
   return [];
 }
@@ -211,15 +239,27 @@ export interface DiscoveredFeatures {
   ignored: string[];
 }
 
+/** Python keeps a cache beside the code, which stays behind when Git takes the code away: such a folder is no feature. */
+export async function onlyPythonCache(folder: string): Promise<boolean> {
+  let cached = false;
+  for (const entry of await readdir(folder, { withFileTypes: true }).catch(() => [])) {
+    if (entry.name !== "__pycache__" && !(entry.isDirectory() && (await onlyPythonCache(path.join(folder, entry.name))))) return false;
+    cached = true;
+  }
+  return cached;
+}
+
 /**
  * The feature folders of a backend: the folders directly under
  * `rules.root` (relative to `backendDirectory`), minus `rules.exclude`,
  * sorted. Folders whose names cannot be feature names (dot folders,
- * capitals, hyphens) are listed apart.
+ * capitals, hyphens) are listed apart, unless the project had them when it was
+ * adopted: an Edge Function's folder is its address.
  */
 export async function discoverFeatures(
   backendDirectory: string,
   rules: { root: string; exclude: readonly string[] },
+  adopted?: AdoptedSupabase,
 ): Promise<DiscoveredFeatures> {
   let entries;
   try {
@@ -233,7 +273,9 @@ export async function discoverFeatures(
   const ignored: string[] = [];
   for (const entry of entries) {
     if (!entry.isDirectory() || rules.exclude.includes(entry.name)) continue;
-    if (FEATURE_FOLDER_NAME.test(entry.name)) features.push(entry.name);
+    if (FEATURE_FOLDER_NAME.test(entry.name) || (adopted && entry.name in adopted.functions)) {
+      if (!(await onlyPythonCache(path.join(backendDirectory, ...rules.root.split("/").filter(Boolean), entry.name)))) features.push(entry.name);
+    }
     else if (!entry.name.startsWith(".") && !entry.name.startsWith("_")) ignored.push(entry.name);
   }
   return { features: features.sort(), ignored: ignored.sort() };
@@ -291,13 +333,25 @@ export async function recordedFeatures(projectRoot: string): Promise<string[] | 
   }
   const features = (record as { features?: unknown } | null)?.features;
   if (!Array.isArray(features)) return undefined;
-  return features.filter((feature): feature is string => typeof feature === "string" && FEATURE_NAME.test(feature));
+  const adopted = adoptedOn("supabase", record);
+  return features.filter((feature): feature is string => typeof feature === "string" && (FEATURE_NAME.test(feature) || (adopted !== undefined && feature in adopted.functions)));
 }
 
 /** The apiPrefix, runtime, folder and upgradedFrom of a project's praxis.architecture.json, when it has them. */
 export async function recordedApiShape(projectRoot: string): Promise<RecordedShape> {
   try {
     return apiShapeOf(JSON.parse(await readFile(path.join(projectRoot, ARCHITECTURE_RECORD_FILE), "utf8")));
+  } catch {
+    return {};
+  }
+}
+
+/** What the project had when it was adopted, under the platform its configuration names. */
+async function recordedAdoption(projectRoot: string, { backend }: PraxisConfigV4): Promise<Partial<AdoptedOn>> {
+  if (backend?.architecture !== "serverless") return {};
+  try {
+    const record: unknown = JSON.parse(await readFile(path.join(projectRoot, ARCHITECTURE_RECORD_FILE), "utf8"));
+    return backend.platform === "supabase" ? { supabase: adoptedOn("supabase", record) } : { convex: adoptedOn("convex", record) };
   } catch {
     return {};
   }

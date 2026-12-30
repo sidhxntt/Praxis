@@ -1,0 +1,6 @@
+{
+  "packed": 32000,
+  "unpacked": 128000,
+  "entries": 14,
+  "reason": "Express with a frontend (dist/adopt/stacks/express-web/): 13 modules, 110 kB with the text of its steps, findings and refusals; the output schema of adopt describes what it detects, 5 kB; and verify, add, doctor and the agent files know a project whose two folders are installed apart, about 4 kB. One more file is stacks/express/settings.ts, 4 kB: the limits that come with Praxis's own files, which only this branch reports."
+}

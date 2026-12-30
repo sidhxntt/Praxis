@@ -8,7 +8,7 @@ import { Atom, CodeUnit, Fact, Name, newUnit } from "./logic";
  */
 
 /** A token, or what is between two brackets. A template literal is brackets too: `value` is its text, `items` its expressions. */
-interface Node {
+export interface Node {
   kind: "name" | "number" | "text" | "op" | "(" | "[" | "{" | "`";
   value: string;
   items: Node[];
@@ -23,15 +23,15 @@ const OPERATORS = /\.\.\.|===|!==|\*\*=|<<=|&&=|\|\|=|\?\?=|=>|==|!=|<=|>=|&&|\|
 const WORDS = new Set("if else for while do switch case default break continue return throw try catch finally const let var function class extends implements new await async yield typeof void delete in of instanceof export import static get set as satisfies public private protected readonly override abstract declare".split(" "));
 const CONTROL = new Set(["if", "for", "while", "switch", "catch", "with", "return", "await", "typeof", "function", "super", "throw", "new"]);
 
-const isName = (node: Node | undefined, value?: string): boolean => node?.kind === "name" && (value === undefined || node.value === value);
-const isOp = (node: Node | undefined, value: string): boolean => node?.kind === "op" && node.value === value;
-const isGroup = (node: Node | undefined, kind?: "(" | "[" | "{" | "`"): boolean => node !== undefined && (kind === undefined ? /[([{`]/.test(node.kind) : node.kind === kind);
+export const isName = (node: Node | undefined, value?: string): boolean => node?.kind === "name" && (value === undefined || node.value === value);
+export const isOp = (node: Node | undefined, value: string): boolean => node?.kind === "op" && node.value === value;
+export const isGroup = (node: Node | undefined, kind?: "(" | "[" | "{" | "`"): boolean => node !== undefined && (kind === undefined ? /[([{`]/.test(node.kind) : node.kind === kind);
 /** Something a value ends with, so what follows is an operator or a new statement. */
 const isValue = (node: Node | undefined): boolean => node !== undefined && node.kind !== "op" && !(node.kind === "name" && WORDS.has(node.value));
 
 /* --------------------------------------------------- tokens and brackets */
 
-function parse(source: string): Node[] {
+export function parse(source: string): Node[] {
   let at = 0;
   let line = 1;
   const move = (to: number) => {
@@ -178,7 +178,7 @@ function withoutAnnotations(items: readonly Node[], inClass: boolean): Node[] {
 }
 
 /** The items without TypeScript's types, so that what is left is the code that runs. */
-function withoutTypes(items: readonly Node[], inClass = false): Node[] {
+export function withoutTypes(items: readonly Node[], inClass = false): Node[] {
   const source = inClass ? withoutAnnotations(items, true) : items;
   const result: Node[] = [];
   let classBody = false;
@@ -245,7 +245,7 @@ const GLOBAL = /^([A-Z]\w*|parse(Int|Float)|is(NaN|Finite)|fetch|structuredClone
 const PLAIN = /^(true|false|null|undefined)$/;
 
 /** A new statement without a semicolon before it. */
-const breaks = (before: Node | undefined, node: Node): boolean =>
+export const breaks = (before: Node | undefined, node: Node): boolean =>
   before !== undefined && node.line > before.line && isValue(before) && (node.kind === "name" ? !/^(in|instanceof)$/.test(node.value) : node.kind === "{");
 
 function endOfValue(items: readonly Node[], from: number): number {

@@ -56,7 +56,7 @@ sequenceDiagram
 | Composer | Apply selected declarations safely | Decide product policy |
 | Post-generation | Install dependencies and initialize Git unless skipped | Change the validated selection |
 | Lifecycle (`add`, `doctor`, `diff`, `upgrade`, `sync`, `explain`, `status`, `view`, `client`) | Apply one more module or feature to an existing project, compare it with its record, move it to a newer foundation | Replace or remove modules, or change the project type |
-| Adoption (`adopt`) | Say whether an existing Express backend can move to the architecture, add files that do not exist, check each stage in a copy | Change, move or commit the project's code |
+| Adoption (`adopt`) | Say whether an existing backend can move to the architecture, add files that do not exist, check each stage in a copy | Change, move or commit the project's code |
 | UI tooling | Author and verify generated UI modules/previews | Run in generated applications |
 
 ## Trust and safety boundaries

@@ -29,8 +29,8 @@ Nothing was written (--dry-run).
 
 exports[`command output at a terminal > 'adopt' 'failure': praxiflow [ 'adopt', '--check' ] 1`] = `
 "This repository cannot be adopted as it is (1 reason):
-1. There is no backend Praxis knows at the root of this repository. This release adopts Express backends only.
-   Praxis adopts one Express application at a time: at the repository's root, or in a folder of it given with --project.
+1. There is no backend Praxis knows at the root of this repository. This release adopts Convex, Django, Express, Gin and Supabase backends only.
+   Praxis adopts one Convex, Django, Express, Gin or Supabase application at a time: at the repository's root, or in a folder of it given with --project.
 
 Nothing was written.
 "
@@ -46,17 +46,26 @@ exports[`command output at a terminal > 'adopt' 'success': praxiflow [ 'adopt', 
 Usage:
   praxiflow adopt [--check | --next] [--config <file>] [--project <dir>] [--json]
 
-Bring an existing Express backend onto the Praxis architecture, in place.
---check reports whether it can be adopted, why not, and what would change.
-Without it the adoption starts, and each --next checks a stage and gives the
-next steps: tests that record what the API does today, the files Praxis adds,
-the move of your code into its layers, and the hand-over, after which this is
-a Praxis project. Your agent does the work; the checks run in a temporary
-copy, without your .env files, against a PostgreSQL started in Docker. Praxis
-never changes your code or commits. It needs TypeScript with ES modules,
-Express 5, Prisma 7 on PostgreSQL with a migration history, one application, a
-clean Git tree and a branch of its own. It exits 1 when something blocks the
-adoption or a check fails. Other stacks are not available yet.
+Bring an existing Convex, Django, Express, Gin or Supabase backend onto the
+Praxis architecture, in place. --check reports whether it can be adopted, why
+not, and what would change. Without it the adoption starts, and each --next
+checks a stage and gives the next steps: tests that record what the API does
+today, the files Praxis adds, the move of your code into its layers, and the
+hand-over, after which this is a Praxis project. Your agent does the work; the
+checks run in a temporary copy, without your .env files, against a database
+started for the run. Praxis never changes your code or commits. It needs one
+application, a clean Git tree and a branch of its own; for Express, a Next.js,
+Vite (React), Vue, Astro or Angular frontend may be in a folder beside the
+backend or in the same package; for Express, TypeScript with ES modules,
+Express 5, Prisma 7 on PostgreSQL with a migration history; for Django, Django
+6 with Django REST framework, psycopg 3 on PostgreSQL, migrations, and uv or
+PDM with its lockfile; for Gin, Go 1.25 or newer, Gin, and pgx 5 on PostgreSQL
+with migrations of goose or golang-migrate; for Convex, functions in
+TypeScript in convex/, a schema, Convex 1.39 or later and committed generated
+code; a frontend beside it stays as it is; for Supabase, a supabase/ folder
+with a migration history that can be applied to an empty database, and nothing
+but the backend beside it. It exits 1 when something blocks the adoption or a
+check fails. Other stacks are refused by name.
 
 Options:
   --check                 Report whether the repository can be adopted and what
@@ -303,14 +312,14 @@ Explore and plan:
   praxiflow propose "<description>"       A configuration for a description
   praxiflow templates [--out <dir>]       Pick a template in the browser
   praxiflow feature <name>                One feature for any project (SEO, …)
-  praxiflow adopt                         Bring an existing Express backend onto
+  praxiflow adopt                         Bring an existing Convex, Django,
+                                          Express, Gin or Supabase backend onto
                                           it
   praxiflow schema                        JSON Schema of praxis.config.json
   praxiflow schema --output verify        JSON Schema of verify --json
   praxiflow schema --output <command>     … of any command's --json output
   praxiflow mcp                           MCP server on stdio, for AI agents
   praxiflow completion <bash|zsh|fish>    Shell completion script
-  praxiflow help                          This help
 …"
 `;
 
@@ -622,8 +631,8 @@ Nothing was written (--dry-run).
 
 exports[`command output without a terminal > 'adopt' 'failure': praxiflow [ 'adopt', '--check' ] 1`] = `
 "This repository cannot be adopted as it is (1 reason):
-1. There is no backend Praxis knows at the root of this repository. This release adopts Express backends only.
-   Praxis adopts one Express application at a time: at the repository's root, or in a folder of it given with --project.
+1. There is no backend Praxis knows at the root of this repository. This release adopts Convex, Django, Express, Gin and Supabase backends only.
+   Praxis adopts one Convex, Django, Express, Gin or Supabase application at a time: at the repository's root, or in a folder of it given with --project.
 
 Nothing was written.
 "
@@ -639,17 +648,26 @@ exports[`command output without a terminal > 'adopt' 'success': praxiflow [ 'ado
 Usage:
   praxiflow adopt [--check | --next] [--config <file>] [--project <dir>] [--json]
 
-Bring an existing Express backend onto the Praxis architecture, in place.
---check reports whether it can be adopted, why not, and what would change.
-Without it the adoption starts, and each --next checks a stage and gives the
-next steps: tests that record what the API does today, the files Praxis adds,
-the move of your code into its layers, and the hand-over, after which this is
-a Praxis project. Your agent does the work; the checks run in a temporary
-copy, without your .env files, against a PostgreSQL started in Docker. Praxis
-never changes your code or commits. It needs TypeScript with ES modules,
-Express 5, Prisma 7 on PostgreSQL with a migration history, one application, a
-clean Git tree and a branch of its own. It exits 1 when something blocks the
-adoption or a check fails. Other stacks are not available yet.
+Bring an existing Convex, Django, Express, Gin or Supabase backend onto the
+Praxis architecture, in place. --check reports whether it can be adopted, why
+not, and what would change. Without it the adoption starts, and each --next
+checks a stage and gives the next steps: tests that record what the API does
+today, the files Praxis adds, the move of your code into its layers, and the
+hand-over, after which this is a Praxis project. Your agent does the work; the
+checks run in a temporary copy, without your .env files, against a database
+started for the run. Praxis never changes your code or commits. It needs one
+application, a clean Git tree and a branch of its own; for Express, a Next.js,
+Vite (React), Vue, Astro or Angular frontend may be in a folder beside the
+backend or in the same package; for Express, TypeScript with ES modules,
+Express 5, Prisma 7 on PostgreSQL with a migration history; for Django, Django
+6 with Django REST framework, psycopg 3 on PostgreSQL, migrations, and uv or
+PDM with its lockfile; for Gin, Go 1.25 or newer, Gin, and pgx 5 on PostgreSQL
+with migrations of goose or golang-migrate; for Convex, functions in
+TypeScript in convex/, a schema, Convex 1.39 or later and committed generated
+code; a frontend beside it stays as it is; for Supabase, a supabase/ folder
+with a migration history that can be applied to an empty database, and nothing
+but the backend beside it. It exits 1 when something blocks the adoption or a
+check fails. Other stacks are refused by name.
 
 Options:
   --check                 Report whether the repository can be adopted and what
@@ -900,14 +918,14 @@ Explore and plan:
   praxiflow propose "<description>"       A configuration for a description
   praxiflow templates [--out <dir>]       Pick a template in the browser
   praxiflow feature <name>                One feature for any project (SEO, …)
-  praxiflow adopt                         Bring an existing Express backend onto
+  praxiflow adopt                         Bring an existing Convex, Django,
+                                          Express, Gin or Supabase backend onto
                                           it
   praxiflow schema                        JSON Schema of praxis.config.json
   praxiflow schema --output verify        JSON Schema of verify --json
   praxiflow schema --output <command>     … of any command's --json output
   praxiflow mcp                           MCP server on stdio, for AI agents
   praxiflow completion <bash|zsh|fish>    Shell completion script
-  praxiflow help                          This help
 …"
 `;
 

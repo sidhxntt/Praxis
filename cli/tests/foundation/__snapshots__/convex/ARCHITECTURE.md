@@ -82,7 +82,7 @@ Tables, indexes and validators: the data contract.
 - Paths: `convex/schema.ts`
 - May import: shared
 - Imported by: modules, tests
-- Generators: `npx praxiflow@2.0.0 add resource <name> [--fields "title:string,price:number"]`
+- Generators: `npx praxiflow@2.0.0 add resource <name> [--fields "title:string,price:int"]`
 
 Belongs here:
 
@@ -149,7 +149,7 @@ Feature folders: queries, mutations and actions (transport), internal functions 
 - Paths: `convex/*/**/*`
 - May import: generated, shared, schema, other features through their public entry (handler.ts)
 - Imported by: http (public entry only), tests
-- Generators: `npx praxiflow@2.0.0 add resource <name> [--fields "title:string,price:number"]`, `npx praxiflow@2.0.0 add function <feature> <name> --auth user|webhook|public|operator [--kind query|mutation|action|http]`, `npx praxiflow@2.0.0 add internal <feature> <name>`, `npx praxiflow@2.0.0 add job <feature> <name> --schedule "0 3 * * *"`, `npx praxiflow@2.0.0 add migration <name>`
+- Generators: `npx praxiflow@2.0.0 add resource <name> [--fields "title:string,price:int"]`, `npx praxiflow@2.0.0 add function <feature> <name> --auth user|webhook|public|operator [--kind query|mutation|action|http]`, `npx praxiflow@2.0.0 add internal <feature> <name>`, `npx praxiflow@2.0.0 add job <feature> <name> --schedule "0 3 * * *"`, `npx praxiflow@2.0.0 add migration <name>`
 
 Belongs here:
 

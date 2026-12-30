@@ -33,13 +33,14 @@ import {
   sha256,
 } from "./fingerprints";
 import { loadFrameworkRewrites } from "./framework";
+import { migrationsTaken } from "./goProject";
 import { addModuleToConfig, displayModuleId } from "./modules";
 import { recordedApiShape } from "../generator/foundation";
 import { CONFIG_FILE, composeFoundation, defaultTemplatesRoot, loadProject, servedPlan } from "./project";
 import { leaveOutUnfit } from "./terraform";
 import { unifiedDiff } from "./textDiff";
 import { COMPOSE_FILE, composeNames, composeProblem, fitted, fittedAddition, limitSteps, modelsTaken, ownSignIn, placed, SCHEMA_FILE, WiringStep, wiringStep, withJobEnvironment } from "./wiring";
-import { sameFile, TreeFile } from "./tree";
+import { installFolders, sameFile, TreeFile } from "./tree";
 
 export interface AddOptions {
   /** Folder inside the project. Defaults to the current directory. */
@@ -168,7 +169,10 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
   const install = options.install ?? true;
   const next = change.config;
   const command = installCommand(next);
-  const commandText = [command.command, ...command.args].join(" ");
+  const oneInstall = [command.command, ...command.args].join(" ");
+  // Each folder of an adopted full-stack project may have a lockfile of its own.
+  const installs = installFolders(project.root);
+  const commandText = installs.map((folder) => (folder ? `(cd ${folder} && ${oneInstall})` : oneInstall)).join(" && ");
   if (install && !options.dryRun) {
     const lookup = options.findExecutable
       ?? (options.runCommand ? undefined : (name: string) => findExecutable(name));
@@ -191,8 +195,8 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
   try {
     const after = await composeFoundation(next, { templatesRoot, recordVersion, projectRoot: project.root });
     try {
-      const oldPlan = servedPlan(await planProject(project.config, before.modules, { templatesRoot }), before.apiPrefix);
-      const newPlan = servedPlan(await planProject(next, after.modules, { templatesRoot }), after.apiPrefix);
+      const oldPlan = servedPlan(await planProject(project.config, before.modules, { templatesRoot }), before);
+      const newPlan = servedPlan(await planProject(next, after.modules, { templatesRoot }), after);
       const oldRewrites = await loadFrameworkRewrites(project.config, templatesRoot, before.modules);
       const newRewrites = await loadFrameworkRewrites(next, templatesRoot, after.modules);
       const oldKeys = new Set(oldPlan.contributions.map((item) => item.key));
@@ -242,6 +246,8 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
           edited.push(file);
         }
       }
+
+      if (after.go?.tool) problems.push(...(await migrationsTaken(project.root, before.tree, after.tree)).map((text) => `${text}. ${displayModuleId(change.module)} cannot be added to this project as it is.`));
 
       // Without the project's names, what is written for Compose would hold Praxis's own address and port.
       const unread = names ? undefined : await composeProblem(project.root);
@@ -451,7 +457,7 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
       if (install) {
         const run = options.runCommand ?? runCommand;
         try {
-          await run(command.command, command.args, project.root);
+          for (const folder of installs) await run(command.command, command.args, path.join(project.root, folder));
           // A landing-page template added to the project brings its film (ui.<id>).
           if (addedModules.some((id) => id.startsWith("ui."))) {
             for (const step of mediaCommands(next)) await run(step.command, step.args, path.join(project.root, step.cwd ?? "."));

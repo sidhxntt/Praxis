@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { findRoutes, routeOf, routePattern } from "../../src/adopt/routes";
+import { routeOf, routePattern } from "../../src/adopt/routes";
+import { findRoutes } from "../../src/adopt/stacks/express/routes";
 
 const found = (files: Record<string, string>) => {
   const { routes, unmounted } = findRoutes(new Map(Object.entries(files)));

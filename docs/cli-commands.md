@@ -25,7 +25,7 @@ Every command takes `--help`. Every command that changes a project takes `--dry-
 | `praxiflow view [--port <port>] [--no-open]` | [A read-only dashboard in the browser](#praxiflow-view): architecture map, health and verify, API routes and environment variable names. For people; agents use the JSON commands |
 | `praxiflow templates [--framework <framework>] [--out <dir>]` | [The landing-page templates in a local gallery](#praxiflow-templates): waits for a pick; works outside a project |
 | `praxiflow feature <name> [--framework <framework>] [--stack <stack>] [--project <dir>] [--out <dir>]` | [One feature for a project Praxis did not generate](#praxiflow-feature): `seo`, `design`, or a backend capability as reference code |
-| `praxiflow adopt [--check \| --next] [--config <file>] [--project <dir>] [--json]` | [Bring an existing Express backend onto the Praxis architecture](#praxiflow-adopt), in place |
+| `praxiflow adopt [--check \| --next] [--config <file>] [--project <dir>] [--json]` | [Bring an existing backend onto the Praxis architecture](#praxiflow-adopt), in place |
 | `praxiflow client <openapi> --out <dir>` | [A typed TypeScript client](extending-generated-projects.md#praxiflow-client) from an OpenAPI file |
 | `praxiflow options`, `propose`, `schema`, `mcp` | [Explore the questions](#praxiflow-options), [propose a configuration](#praxiflow-propose), [print a JSON Schema](#praxiflow-schema), [run the MCP server](#praxiflow-mcp) |
 | `praxiflow completion <bash\|zsh\|fish>` | [Shell completion](#praxiflow-completion) |
@@ -157,7 +157,7 @@ praxiflow verify --fast --json  # one JSON document for an agent
 
 1. **Static:** dependencies, the architecture record, format, lint, type check (an Astro frontend uses `astro check`, a Vue one `vue-tsc`, an Angular one `tsc` with `tsconfig.app.json` and `tsconfig.spec.json`), the architecture check, the OpenAPI contract, `praxiflow doctor` and `doctor --architecture`.
 2. **Tests:** unit, then integration against real services.
-3. **Runtime** (left out by `--fast`): `docker compose up --wait` in its own Compose project (`praxis-verify-<name>`), migrations and seed data when the record names them, the health endpoints and capability probes, then `down --volumes`, whatever happened. Serverless backends run the platform's local stack instead.
+3. **Runtime** (left out by `--fast`): `docker compose up --wait` in its own Compose project (`praxis-verify-<name>-<folder>`, where the last part stands for the project's folder), migrations and seed data when the record names them, the health endpoints and capability probes, then `down --volumes`, whatever happened. Serverless backends run the platform's local stack instead.
 
 Each check's command comes from `praxis.architecture.json` (`commands.<purpose>`), then a `package.json` script, then the stack's CI default. In a full-stack project the frontend has steps of its own, beside every backend: `static.frontend-lint`, `static.frontend-typecheck` and `tests.frontend` run its `lint`, `typecheck` and `test` scripts in `frontend/` (the generated frontends have no `typecheck` script, so the type check is the compiler named above; a JavaScript frontend has none). `--fast` runs them too: it leaves out the runtime phase and nothing else, on either side. Verify does not build the frontend on its own; the full run builds its image where the Compose file has one.
 
@@ -229,7 +229,7 @@ A relative path is taken from the current folder, and the project is the one tha
 `praxiflow` alone inside a project, or `praxiflow status`, prints one screen:
 
 ```text
-api  . · Praxis 2.7.0
+api  . · Praxis 2.8.0
 
 Architecture
   Backend       TypeScript + Express (server)
@@ -240,7 +240,7 @@ Architecture
 Health
   ✓ doctor: no drift
   ✗ agent files: 2 stale: praxis.architecture.json, AGENTS.md
-  ✓ version: up to date (2.7.0)
+  ✓ version: up to date (2.8.0)
 
 Can be added
   Modules       auth.jwt, auth.clerk, auth.supabase, auth.social,
@@ -345,13 +345,13 @@ praxiflow adopt                # start: writes praxis.adoption.json and gives th
 praxiflow adopt --next         # check the current stage; when it passes, go to the next
 ```
 
-`adopt` brings a repository Praxis did not generate onto the Praxis architecture, in place. The plan and its decisions are in `docs/superpowers/specs/2026-12-29-adopt-existing-project.md`. This release takes Express backends only: TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a history in `prisma/migrations`. The application is at the repository's root, or in a folder of it.
+`adopt` brings a repository Praxis did not generate onto the Praxis architecture, in place. The plan and its decisions are in `docs/superpowers/specs/2026-12-29-adopt-existing-project.md`. What follows describes Express backends: TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a history in `prisma/migrations`. The stages and the rules are the same for every stack; what another one does its own way is under [Other stacks](#adopt-on-other-stacks). The application is at the repository's root, or in a folder of it.
 
 **A backend in a folder.** `praxiflow adopt --project server`, or `adopt` inside `server/`, adopts that folder where it is, beside `web/` or a mobile app. Everything Praxis writes goes in the folder, and every later command works there or with `--project server`. Changes, commits and uncommitted work of others elsewhere in the repository do not matter to it. Praxis changes no file outside the folder; the steps ask the agent to change four at the repository's root, because they are read only there: a CI workflow for the folder (written, ready to copy, in the reference folder), `dependabot.yml`, `AGENTS.md` and `CLAUDE.md`, and `.mcp.json`. The folder must build on its own: `workspace` means its lockfile is that of a JavaScript workspace above it, `outside-code` that it imports files beside it, and each says what to do. The design is in `docs/superpowers/specs/2026-12-29-adopt-backend-in-a-folder.md`.
 
 `--check` reads the repository and writes nothing. Its report has:
 
-- `blockers`: every reason the repository cannot be adopted as it is, each with a stable `code` and what to do. A stack Praxis has no template for (NestJS, Fastify, Rails, FastAPI) is `stack-unsupported`; one it generates but cannot adopt yet (Django, Gin, Convex, Supabase) is `stack-not-available`. A dirty tree and the default branch are blockers too.
+- `blockers`: every reason the repository cannot be adopted as it is, each with a stable `code` and what to do. A stack Praxis has no template for (NestJS, Fastify, Rails, FastAPI) is `stack-unsupported`. A dirty tree and the default branch are blockers too.
 - `detected`: the entry file, the build, start and test commands, the port, the names of the environment variables, the migrations, the CI and hosting files, and the routes. Routes are found by reading the code, through imported routers, factories and `use("/prefix", router)`; a path built at run time is not seen.
 - `config`: the configuration the project would get. Sign-in is always `none`: the project's own stays its own code.
 - `changes`: the files and packages stage 2 would add, and the files later stages add or merge, with the reason each one waits.
@@ -389,7 +389,39 @@ This does not make the run harmless for other services: the application starts f
 
 A finding has the same fields as one of `verify`: `file`, `line`, `rule` (`adopt/<rule>`), `message` and `fix`. The exit code is 1 with findings or blockers, 2 when no adoption has started or `praxis.adoption.json` is not valid, and 3 without Docker. To undo an adoption, delete the branch.
 
-Code: `cli/src/adopt/`; the comparison is `logic.ts`, which knows no language or framework, with a reader per language (`logicTypescript.ts`) and what is Express's in `handover.ts`. Tests: `cli/tests/adopt/`, with an Express API Praxis did not write as the fixture. `PRAXIS_ADOPT_E2E=1 npx vitest run tests/adopt/e2e.test.ts` runs a whole adoption, done by hand in `handAdopted.ts`, with the real npm, Prisma, PostgreSQL, Compose and Jest, then `verify`, the generators, `add`, `doctor` and `upgrade` on the result: once in a repository of its own, once as the folder `server/` of a larger one. `PRAXIS_ADOPT_GRADE=<folder>` runs the fixture's behaviour tests against an adoption of the same API that an agent did.
+### Adopt on other stacks
+
+From 2.8.0.
+
+**Express with a frontend.** The two are adopted as one project when they are in one package, in two folders with no other project beside them, or in a workspace that lists both. When the repository also holds other projects, `praxiflow adopt --check` prints a configuration; save it outside the repository and pass it with `--config` to adopt the two together. The folders become `backend/` and `frontend/` in stage 3, and every other folder stays. Lockfiles stay where they are; one package becomes a workspace that keeps its lockfile and the scripts at the root. In `praxis.adoption.json`, `app` is about the backend's folder, and `frontend` has the build command, the folder it writes to, test values for the variables the build reads, and `accepted`: changes to the frontend that the person wants now, by file, page, request or `build`, each with a reason. The behaviour tests are in `test/behaviour` at the project's root. The frontend's code does not change, apart from import paths: its files, pages, requests and the files its build writes are compared. No test looks at the screens.
+
+On Express, with or without a frontend, "Code to read" also lists limits that came with Praxis's files and migrations that are not Praxis's. New rules are `adopt/layout`, `adopt/compose-place`, `adopt/frontend-changed`, `adopt/frontend-pages`, `adopt/frontend-requests`, `adopt/frontend-build`, `adopt/frontend-output`, `adopt/frontend-check`, `adopt/schema-changed` and `adopt/migration-order`.
+
+**Supabase.** `adopt` needs `supabase/config.toml`, a migration history that can be applied to an empty database, and nothing but the backend beside it. The checks need Docker, the Supabase CLI and Deno, and start a whole local Supabase of their own, linked to no project. `praxis.adoption.json` has `tests` (the command for the functions' own tests, and the pgTAP suites), `environment` (test values, never a real secret), `routes` (`/functions/v1/<name>`, `/rest/v1/<table>`, `/rest/v1/rpc/<function>`) and `adopted` (what was there on the first day; leave it as it is, unless a finding says what to write). Behaviour tests send what they test to `BASE_URL` and make users and data at `SUPABASE_URL`; `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `MAILPIT_URL` are set for them. A provider whose address is written in the code gets the tests' requests, so send nothing there that could count, cost or reach a person.
+
+An adoption adds no migration, function or setting, and the whole database is compared: one difference in a policy, a grant or a function's body stops the stage. What arrives from the main branch meanwhile is accepted by name, each change on its own: `{ "route": "database", "what": ["migration 20260101000000_notes.sql", "table public.notes", "function late-news", "setting auth.minimum_password_length"], "reason": "..." }`. The finding gives the text to copy. Its rules are `adopt/database-changed`, `adopt/migration-added`, `adopt/migration-changed`, `adopt/verify-jwt-changed`, `adopt/config-changed`, `adopt/function-gone`, `adopt/function-added`, `adopt/adopted-changed`, `adopt/start-changed`, `adopt/ignored-file`, `adopt/old-path`, `adopt/root-imports` and `adopt/generators`.
+
+**Convex.** `adopt` needs Convex 1.39 or later, functions in TypeScript in `convex/`, a schema, a lockfile and committed generated code. A frontend beside it stays as it is. No Docker is needed: the checks run a local Convex backend of their own, without an account, which Convex downloads the first time. A function's path is its file, so every file with functions stays where it is and registers the same functions, and only their code moves to the `handler.ts` of a feature.
+
+In `praxis.adoption.json`, `functions` lists the public functions and `routes` the HTTP routes; `--next` compares both with the local backend and names what is missing. `app` has only `build` and `test`, and neither may work on a deployment (`adopt/deployment-command`). Behaviour tests call a function at `$BASE_URL/api/run/<file>/<function>` and a route at its own path. The header `x-test-identity: {"subject":"ann"}` signs a request in as that user, and a function that throws answers 560.
+
+Functions, HTTP routes, tables, indexes and scheduled jobs are compared exactly with the old code's in every later stage. `merged` names those that a merge from another branch added or changed meanwhile (`"function orders:refund"`, `"table orders"`); a merged function or route also goes under `adopted`, and `--next` gives the exact entry. When `convex/_generated` is not current, `--next` says where the files Convex generated are, to copy from. In `--json`, `logic.functions[].differences[].kind` can be `statement`.
+
+**Gin.** `adopt` needs Go 1.25 or newer (1.26 when the project uses goose only as a command), Gin 1.9 or newer, pgx 5.5 or newer on PostgreSQL, a committed `go.sum`, and one folder of goose or golang-migrate files. The checks need Go, Docker and the network.
+
+In `praxis.adoption.json`, `app.build` is the command that builds the program; add build tags there when a sign-in for tests needs one. `migratesAtStart` says whether the application applies its migrations itself. A handler for every other path is listed as `GET /*path` and `GET /`. Stage 2 adds one migration, for the tables `idempotency_keys` and `service_metadata`; nothing uses them until the Idempotency store is turned on. In stage 3 the migrations move unchanged to `db/migrations`, `cmd/server` becomes `cmd/api`, and `cmd/migrate` applies the migrations with the project's own tool. The database schema, the server's timeouts, Gin's settings and the database pool are compared with the old code's.
+
+**Django.** `adopt` needs Django 6, Django REST framework, psycopg 3, migrations for every app with models, one `DATABASE_URL`, and `uv.lock` or `pdm.lock` beside `manage.py`. The checks need Docker and the project's tool, and start the project with its host's own command and settings module. In `praxis.adoption.json`:
+
+- `accounts` are commands that run after the migrations on every empty database, for an account no route can make; `createsuperuser --noinput` or the project's own command is proposed.
+- `legacyModules` are files that stay at their old place and only import from the new one.
+- `settingsChanged` takes a change to a setting that you want, with its reason, and the decision record lists it.
+- `environment`: an empty value means that the variable is not set.
+- `app.postgresImage` names the PostgreSQL the checks run on.
+
+Stage 3 stops when a table, a recorded migration, a URL, a permission class or a setting is not what it was. An adopted API starts while PostgreSQL is away if it did so before: the reference leaves the start check of a new project out. An API that serves its own OpenAPI document shows Praxis's health probes in it afterwards; accept that change under `accepted`.
+
+Code: `cli/src/adopt/`. What a stack does its own way is behind the interface in `stack.ts`, in a folder of `stacks/`; how to add one is in `docs/superpowers/specs/2026-12-30-adopt-stacks.md`. The comparison is `logic.ts`, which knows no language or framework, with a reader per language (`logicTypescript.ts`) and what is Express's in `stacks/express/checks.ts`. Tests: `cli/tests/adopt/`, with an Express API Praxis did not write as the fixture. `PRAXIS_ADOPT_E2E=1 npx vitest run tests/adopt/e2e.test.ts` runs a whole adoption, done by hand in `handAdopted.ts`, with the real npm, Prisma, PostgreSQL, Compose and Jest, then `verify`, the generators, `add`, `doctor` and `upgrade` on the result: once in a repository of its own, once as the folder `server/` of a larger one. Every other stack has an `e2e.test.ts` of its own in `cli/tests/adopt/stacks/<id>/`; on Django, `PRAXIS_ADOPT_TOOL=uv` or `pdm` picks one tool. `PRAXIS_ADOPT_GRADE=<folder>` runs the fixture's behaviour tests against an adoption of the same API that an agent did.
 
 ## praxiflow upgrade
 

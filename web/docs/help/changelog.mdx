@@ -9,6 +9,12 @@ See what is new in each release, and the steps to take if you are coming from an
 npx praxiflow@latest --version
 ```
 
+## 2.8.0
+
+- **Adopt more than Express.** `praxiflow adopt` now takes Django, Gin, Supabase and Convex backends, and an Express backend together with its frontend. Your access rules, old migrations, function addresses and business logic stay what they are. See [Adopt an existing project](/docs/build/adopt-a-project).
+- **Security fix for `Idempotency-Key`.** On Gin projects with sign-in, and on any server backend with a sign-in of its own, someone who sent another person's key with the same request could get that person's stored answer. Run `npx praxiflow@latest upgrade`, then `npx praxiflow verify`. New Express and Django projects with Praxis's own sign-in were not affected.
+- **`adopt` on Express keeps more of your own limits:** it lists database and connection limits, a trusted proxy and other settings that came with Praxis's files.
+
 ## 2.7.0
 
 - **Adopt a backend that lives in a folder**, such as `server/` beside a website: `npx praxiflow adopt --project server`. Praxis writes only in that folder. See [Adopt an existing project](/docs/build/adopt-a-project).

@@ -10,7 +10,7 @@ export interface StoredResponse {
 }
 
 export interface IdempotencyRecordKey {
-  /** Whose key it is: the authenticated principal, or "anonymous". Keys never collide across scopes. */
+  /** Whose key it is: the authenticated principal, the credentials, or "anonymous". Keys never collide across scopes. */
   scope: string;
   /** The client's Idempotency-Key header. */
   key: string;

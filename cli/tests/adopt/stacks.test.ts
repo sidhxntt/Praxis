@@ -1,0 +1,229 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import Ajv from "ajv";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { formatAdopt, runAdopt } from "../../src/adopt/adopt";
+import { composeServed, planFiles } from "../../src/adopt/foundation";
+import { referenceFolder } from "../../src/adopt/handover";
+import { adoptable, entryFor, STACKS } from "../../src/adopt/registry";
+import { changedFiles, readAlso } from "../../src/adopt/repository";
+import { AdoptionState, AdoptStack, COMMON_STATE, Detected, StackEntry, StageJob } from "../../src/adopt/stack";
+import { finishSteps, folderStep, recordSteps, ruleStep } from "../../src/adopt/steps";
+import { buildCommandSchema } from "../../src/cli/outputSchemas";
+import { validateConfig } from "../../src/config/schema";
+import { parseArchitectureRecord } from "../../src/foundation";
+import { cleanupScratch, commit, git, read, scratch, write } from "./helpers";
+
+/*
+ * The interface a stack is added with (src/adopt/stack.ts), tried with a stack
+ * that is not Express: a small one for Go, in this file only. It shows that
+ * the command, the state file, the text, the JSON and its schema need nothing
+ * but the entry in src/adopt/stacks/index.ts. The rules are in
+ * docs/superpowers/specs/2026-12-30-adopt-stacks.md.
+ */
+
+interface ToyDetected extends Detected {
+  stack: "toy";
+  module: string;
+  handlers: string[];
+}
+interface ToyState extends AdoptionState {
+  handlers: string[];
+  seen?: number;
+}
+
+const toy = vi.hoisted(() => ({ stack: undefined as unknown, jobs: [] as unknown[] }));
+vi.mock("../../src/adopt/stacks", async () => {
+  const { express } = await vi.importActual<{ express: StackEntry }>("../../src/adopt/stacks");
+  const added: StackEntry<ToyDetected> = {
+    id: "toy",
+    name: "Toy",
+    priority: 5,
+    needs: "Go",
+    summary: "Toy in Go",
+    adopts: ({ backend }) => backend?.stack === "gin",
+    detected: ({ object, text, nullable, strings }) => object({ stack: { const: "toy" }, name: text, folder: nullable, module: text, handlers: strings }),
+    describe: ({ module, handlers }) => [`Toy ${module}`, `${handlers.length} handlers.`],
+    manifest: () => "go.mod",
+    load: async () => toy.stack as AdoptStack,
+  };
+  return { express, toy: added };
+});
+
+const isGo = (text: string | undefined) => text?.includes("gin-gonic/gin") === true;
+const TOY: AdoptStack<ToyDetected, ToyState> = {
+  claims: ({ files }) => isGo(files.get("go.mod")),
+  folders: ({ files }) => [...files.keys()].filter((file) => file.endsWith("/go.mod") && isGo(files.get(file))).map((file) => path.posix.dirname(file)),
+  async detect(project) {
+    await readAlso(project, /\.go$/);
+    const code = [...project.files].filter(([file]) => file.endsWith(".go")).map(([, text]) => text).join("\n");
+    return {
+      blockers: project.files.has("db/migrations/1_a.sql") ? [] : [{ code: "no-migrations", message: "None.", fix: "Add one." }],
+      notes: [],
+      detected: { stack: "toy", name: "worker", folder: project.place.folder || null, module: /^module (\S+)/.exec(project.files.get("go.mod")!)![1], handlers: [...code.matchAll(/func (\w+)/g)].map((match) => match[1]) },
+    };
+  },
+  caused: () => [],
+  propose: ({ name }) => ({ schemaVersion: 4, name, shape: "backend", backend: { architecture: "server", stack: "gin", auth: { provider: "none" } } }),
+  accept: () => undefined,
+  state: z.strictObject({ ...COMMON_STATE, handlers: z.array(z.string()).min(1), seen: z.number().optional() }),
+  begin: (detected, config, startCommit, praxisVersion) => ({ $comment: "toy", praxisVersion, startCommit, stage: "behaviour", config: { ...config }, exclude: [], handlers: detected.handlers }),
+  checkState: () => undefined,
+  async plan(root, config, _detected, state, templatesRoot) {
+    const tree = await composeServed(config, state, undefined, templatesRoot);
+    return { tree, ...planFiles(root, tree, (file) => (file === "go.mod" ? null : /^internal\/config\//.test(file)), () => []), edits: new Map([["go.mod", { contents: Buffer.from(`${readFileSync(path.join(root, "go.mod"), "utf8")}// more\n`), executable: false }]]), dependencies: ["x@1"], versions: [] };
+  },
+  exclude: () => [".npmrc"],
+  formatter: null,
+  inspect: async () => [],
+  frozen: (root, state) => changedFiles(root, state.startCommit, ["db/migrations"]),
+  async run(job, then) {
+    toy.jobs.push(job);
+    return { findings: await then(job.root), coverage: [], ...(job.state.stage === "behaviour" ? { recorded: { text: "{}\n", state: { seen: 3 } } } : {}) };
+  },
+  compare: async () => ({ compared: 0, same: 0, moved: 0, functions: [], unread: [] }),
+  anchors: async () => [],
+  generate: async () => ({ named: "nothing", findings: [] }),
+  reference: { adjust: (tree) => tree, repository: () => new Map(), example: async () => undefined },
+  commands: async () => [],
+  decision: () => ({ context: "This worker was not generated by Praxis", decisions: [], compared: "nothing", kept: { text: "", items: [] } }),
+  steps: { behaviour: (state) => [...folderStep(state), { do: `Test ${state.handlers.join()}.` }], foundation: () => [{ do: "Run go mod tidy." }], move: () => [ruleStep()], handover: (_state, _commands, _place, logic) => recordSteps(logic), finished: finishSteps },
+};
+toy.stack = TOY;
+
+afterAll(cleanupScratch);
+
+const WORKER = {
+  "go.mod": "module worker\nrequire github.com/gin-gonic/gin v1.11.0\n",
+  "main.go": "package main\nfunc Send() {}\n",
+  "db/migrations/1_a.sql": "SELECT 1;\n",
+};
+async function worker(files: Record<string, string> = WORKER): Promise<string> {
+  const root = await scratch("praxis-adopt-stack-");
+  await write(root, files);
+  git(root, "init", "--quiet", "--initial-branch=main");
+  commit(root);
+  git(root, "switch", "--quiet", "--create", "adopt-praxis");
+  return root;
+}
+
+describe("a stack that is added", () => {
+  it("is on the list, in the help and in the output schema, by its entry alone", async () => {
+    expect(STACKS.map((item) => item.id)).toEqual(["toy", "express"]);
+    expect([adoptable("or"), adoptable("and")]).toEqual(["Express or Toy", "Express and Toy"]);
+    expect((await import("../../src/cli/help")).formatCommandHelp("adopt").replace(/\s+/g, " ")).toMatch(/existing Express or Toy backend .* It needs one application, a clean Git tree and a branch of its own; for Toy, Go; for Express, TypeScript/);
+    expect(entryFor({ backend: { stack: "gin" } })?.id).toBe("toy");
+    expect(entryFor({ backend: { stack: "django" } })).toBeUndefined();
+  });
+
+  it("is found, described and refused by name like Express", async () => {
+    const report = await runAdopt({ project: await worker(), check: true });
+    expect(report).toMatchObject({ ok: true, blockers: [], detected: { module: "worker", handlers: ["Send"] }, config: { backend: { stack: "gin" } } });
+    expect(report.changes!.files).toEqual(["internal/config/config.go", "internal/config/config_test.go"]);
+    const text = formatAdopt(report);
+    expect(text).toContain(": Toy worker\n1 handlers.\n");
+    expect(text).toContain("and to go.mod: x@1");
+    const validate = new Ajv({ strict: true, strictTypes: false, strictRequired: false, allowUnionTypes: true }).compile(buildCommandSchema("adopt"));
+    expect(validate(JSON.parse(JSON.stringify(report))), JSON.stringify(validate.errors)).toBe(true);
+
+    const top = await worker(Object.fromEntries(Object.entries(WORKER).map(([file, text]) => [`worker/${file}`, text])));
+    await write(top, { "api/package.json": '{"dependencies":{"express":"5"}}\n' });
+    const { blockers } = await runAdopt({ project: top, check: true });
+    expect(blockers).toMatchObject([{ code: "several-applications", message: expect.stringMatching(/^The Toy application is in worker\. The Express application is in api\. /), fix: expect.stringContaining("--project worker, or praxiflow adopt --check --project api") }]);
+    expect((await runAdopt({ project: await worker({ Gemfile: 'gem "rails"\n' }), check: true })).blockers[0].code).toBe("stack-unsupported");
+    expect((await runAdopt({ project: await worker({ "a.txt": "" }), check: true })).blockers[0]).toMatchObject({ code: "stack-unknown", message: expect.stringContaining("adopts Express and Toy backends only.") });
+  });
+
+  it("goes through the stages with its own state, checks, files and steps", async () => {
+    const root = await worker();
+    const started = await runAdopt({ project: root });
+    expect(started).toMatchObject({ ok: true, stage: "behaviour", steps: [{ do: "Test Send." }] });
+    const state = async () => JSON.parse(await read(root, "praxis.adoption.json"));
+    expect(await state()).toMatchObject({ $comment: "toy", handlers: ["Send"], startCommit: git(root, "rev-parse", "HEAD").trim() });
+    await write(root, { "test/behaviour/send.behaviour.mjs": "" });
+    commit(root);
+
+    const first = await runAdopt({ project: root, next: true });
+    expect(first).toMatchObject({ ok: true, stage: "foundation", findings: [], steps: [{ do: "Run go mod tidy." }] });
+    expect(first.files).toEqual(["go.mod", "internal/config/config.go", "internal/config/config_test.go", "praxis.adoption.answers.json", "praxis.adoption.json"]);
+    expect(await state()).toMatchObject({ stage: "foundation", seen: 3, foundation: ["internal/config/config.go", "internal/config/config_test.go"] });
+    expect(await read(root, "go.mod")).toContain("// more");
+    commit(root);
+
+    const second = await runAdopt({ project: root, next: true });
+    expect(second).toMatchObject({ ok: true, stage: "move", steps: [{ do: expect.stringContaining("Do not change business logic") }] });
+    expect((toy.jobs as StageJob[]).map((job) => [job.state.stage, job.recorded, job.tests])).toEqual([["behaviour", undefined, ["test/behaviour/send.behaviour.mjs"]], ["foundation", "{}\n", ["test/behaviour/send.behaviour.mjs"]]]);
+    expect(existsSync(path.join(referenceFolder(root), "cmd/api/main.go"))).toBe(true);
+    commit(root);
+
+    // What the pipeline checks for every stack.
+    await write(root, { "db/migrations/1_a.sql": "SELECT 2;\n", "test/behaviour/send.behaviour.mjs": "// tidied\n" });
+    commit(root);
+    const wrong = await runAdopt({ project: root, next: true });
+    expect(wrong.findings.map((item) => item.rule)).toEqual(["adopt/behaviour-changed", "adopt/migration-changed"]);
+    expect(wrong.findings[0].fix).not.toContain("formatter");
+    await write(referenceFolder(root), { ".": null });
+  }, 60_000);
+
+  it("is named in the errors of praxis.adoption.json", async () => {
+    const root = await worker();
+    await runAdopt({ project: root });
+    const good = JSON.parse(await read(root, "praxis.adoption.json"));
+    for (const [state, message] of [
+      [{ ...good, handlers: [] }, /- handlers: /],
+      [{ ...good, stage: "done" }, /- stage: /],
+      [{ ...good, config: { ...good.config, backend: { architecture: "server", stack: "django" } } }, /- config: it describes no stack this version of Praxis adopts \(Express and Toy\)/],
+      [{ ...good, config: undefined }, /- config: /],
+      [[], /- \(file\): /],
+    ] as const) {
+      await write(root, { "praxis.adoption.json": JSON.stringify(state) });
+      await expect(runAdopt({ project: root, next: true })).rejects.toThrow(message);
+    }
+  });
+});
+
+describe("a project in a folder", () => {
+  it.each(["supabase", "convex"])("is named by the agent files of a %s project too", async (platform) => {
+    const config = validateConfig({ schemaVersion: 4, name: "shop", shape: "backend", backend: { architecture: "serverless", platform, auth: { provider: "platform" } }, packageManager: "npm" });
+    const tree = await composeServed(config, { folder: "apps/api" });
+    const record = parseArchitectureRecord(JSON.parse(tree.get("praxis.architecture.json")!.contents.toString("utf8")));
+    expect(record).toMatchObject({ architecture: "serverless", folder: "apps/api" });
+    expect(tree.get("AGENTS.md")!.contents.toString("utf8")).toContain("Run these in `apps/api/`");
+    expect(parseArchitectureRecord(JSON.parse((await composeServed(config, {})).get("praxis.architecture.json")!.contents.toString("utf8")))).not.toHaveProperty("folder");
+  }, 60_000);
+});
+
+describe("old migrations", () => {
+  it("may move for a stack that says so, and never change", async () => {
+    const root = await worker({ "users/migrations/0001_initial.py": "a\n", "users/migrations/0002_more.py": "b\n", "users/views.py": "" });
+    const start = git(root, "rev-parse", "HEAD").trim();
+    const all = [":(glob)**/migrations/*.py"];
+    await write(root, { "users": null, "modules/users/migrations/0001_initial.py": "a\n", "modules/users/migrations/0002_more.py": "b\n" });
+    commit(root);
+    expect(changedFiles(root, start, all, true)).toEqual([]);
+    expect(changedFiles(root, start, all)).toHaveLength(2);
+    await write(root, { "modules/users/migrations/0002_more.py": "c\n" });
+    commit(root);
+    expect(changedFiles(root, start, all, true)).toMatchObject([{ rule: "adopt/migration-changed", file: "users/migrations/0002_more.py" }]);
+    expect(changedFiles(root, start, [])).toEqual([]);
+  });
+});
+
+describe("the code of the stacks", () => {
+  const adopt = path.resolve(__dirname, "../../src/adopt");
+  const sources = (directory: string): string[] => readdirSync(directory, { withFileTypes: true }).flatMap((item) => (item.isDirectory() ? sources(path.join(directory, item.name)) : [path.join(directory, item.name)]));
+  const imports = (file: string) => [...readFileSync(file, "utf8").matchAll(/^(import type|import|export)\b[^;]*?from "([^"]+)";/gm)].map(([, kind, from]) => ({ type: kind === "import type", target: from.startsWith(".") ? path.relative(adopt, path.resolve(path.dirname(file), from)) : from }));
+
+  it("is loaded only when a repository is read: an entry imports types", () => {
+    for (const file of [...sources(path.join(adopt, "stacks")).filter((name) => name.endsWith("entry.ts")), path.join(adopt, "registry.ts")]) {
+      expect(imports(file).filter((item) => !item.type && item.target !== "stacks").map((item) => item.target), file).toEqual([]);
+    }
+  });
+
+  it("does not import what calls it, and what is shared imports no stack", () => {
+    const callers = ["adopt", "detect", "stages", "handover", "registry"];
+    for (const file of sources(path.join(adopt, "stacks"))) expect(imports(file).filter((item) => callers.includes(item.target)), file).toEqual([]);
+    for (const file of sources(adopt).filter((name) => !name.includes(`${path.sep}stacks${path.sep}`))) expect(imports(file).filter((item) => item.target.startsWith(`stacks${path.sep}`)), file).toEqual([]);
+  });
+});

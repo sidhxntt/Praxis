@@ -17,7 +17,7 @@ What Praxis covers, what stays your responsibility, and the disclaimers. The sam
 - The templates are landing pages, not dashboards or admin panels.
 - Sites ship SEO and AI-search basics only ([Frontend architecture](standard-frontend-architecture.md#seo-and-ai-search)): no ranking or citation is promised, nothing is submitted to a search engine, and the content, further pages and their sitemap entries are yours.
 - CI is GitHub Actions only.
-- An existing project can be [adopted](cli-commands.md#praxiflow-adopt) only when it is an Express 5 backend in TypeScript with Prisma 7 and PostgreSQL. Its tests show only what they ask about: background work, calls to other services and rare errors need a person's review.
+- An existing project can be [adopted](cli-commands.md#praxiflow-adopt) when its backend is Express 5 with Prisma 7 (alone or with its frontend), Django 6 with Django REST framework, Gin with pgx and goose or golang-migrate, Supabase, or Convex. The tests show only what they ask about: background work, scheduled jobs, live subscriptions, calls to other services and rare errors need a person's review, and so do a frontend's screens and the settings of hosts outside the repository. The list of code to read is made by reading the code: read the pull request as well. Routes and functions that `praxiflow add` writes do not know a sign-in of the project's own: put it in front of them.
 - `praxiflow add` only adds modules. Removing or replacing one, or changing the project type, means generating a new project.
 - A frontend-only project has no architecture record, feature generators, `explain` or `sync`. It has agent files, `verify` and `doctor`.
 - In a full-stack project the layer rules and generators cover the backend, not the frontend.

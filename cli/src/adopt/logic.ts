@@ -100,7 +100,7 @@ export interface LogicPlace {
 }
 
 export interface LogicDifference {
-  kind: FactKind | "order" | "function";
+  kind: FactKind | "order" | "function" | "statement";
   /** The code before; null when it is new. */
   before: string | null;
   /** The code now; null when this function no longer has it. */
@@ -371,6 +371,13 @@ class Comparison {
         case "condition":
         case "calculation": {
           const found = pool.facts.filter((item) => this.sameAtoms(fact, item, false));
+          // The same names compared in another way: a change, before it is taken for another condition with other names.
+          const turned = found.length ? undefined : fresh.find((item) => !taken.has(item) && !this.explained.has(key(item)) && sameNames(fact, item));
+          if (turned) {
+            taken.add(turned);
+            differ(fact, turned);
+            break;
+          }
           if (!found.length) found.push(...fresh.filter((item) => !taken.has(item) && this.sameAtoms(fact, item, true, oldPool, pool)));
           for (const item of found) taken.add(item);
           for (const item of found) this.explained.add(key(item));
@@ -396,7 +403,14 @@ class Comparison {
           const fields = same.filter((item) => !item.table || !fact.table || item.table === fact.table);
           if (fields.some((item) => !item.value || !fact.value || item.value === fact.value)) break;
           // data: input hides its fields; then the name must be in some object.
-          if (fields.length === 0 && part && !pool.shows(part) && pool.keys.has(name)) break;
+          if (fields.length === 0 && part && !pool.shows(part) && pool.keys.has(name)) {
+            // The object may be written out where it is passed on: { staff: true } that became { staff: false }.
+            const plain = fact.value ? pool.facts.filter((item) => item.kind === "field" && item.text === name && item.value) : [];
+            const changed = plain.find((item) => fresh.includes(item));
+            if (plain.some((item) => item.value === fact.value)) this.explained.add(`field ${name}`);
+            else if (changed) differ(fact, changed);
+            break;
+          }
           differ(fact, fields[0]);
           break;
         }
@@ -443,9 +457,12 @@ class Comparison {
     }
     if (rest.length > Math.max(1, facts.length / 4) || rest.length === facts.length) return;
     gone.push(...rest.map((fact): [Fact, undefined] => [fact, undefined]));
-    const split = new Pool([...this.now.reach.calls(next)].filter((item) => item !== next && (item.name === unit.name || !this.old.reach.has(item.name))));
+    // A new helper may have the name of an old function somewhere else.
+    const old = (item: CodeUnit) => this.before.some((other) => other.name === item.name && other.kind === item.kind && this.successor(other) === item);
+    const split = new Pool([...this.now.reach.calls(next)].filter((item) => item !== next && (item.name === unit.name || !this.old.reach.has(item.name) || !old(item))));
+    // One of several that change a value is one to read; of the rest, a split leaves out or adds some by itself.
     const tookOver = (fact: Fact) => split.has(fact) || (fact.atoms !== undefined && split.facts.some((item) => tests[2](fact, item)))
-      || (fact.kind === "call" && ((!fact.effect && !this.old.reach.has(fact.text)) || (this.old.reach.has(fact.text) && this.reaches(next, fact.text))));
+      || (fact.kind === "call" && ((!fact.effect && !this.old.reach.has(fact.text) && !CHANGES_A_VALUE.has(fact.text)) || (this.old.reach.has(fact.text) && this.reaches(next, fact.text))));
     for (const [fact, now] of gone) {
       if (!now && tookOver(fact)) continue;
       const [before, after] = now ? versions(fact, now) : [excerpt(display(fact)), null];
@@ -587,7 +604,17 @@ class Comparison {
   }
 }
 
+/** Methods that make another value of one: without it, " a@b.c" is another address. */
+const CHANGES_A_VALUE = new Set(["trim", "trimStart", "trimEnd", "toLowerCase", "toUpperCase", "normalize", "strip", "lower", "upper", "casefold", "TrimSpace", "ToLower", "ToUpper"]);
+
 /* ---------------------------------------------------------------- likeness */
+
+/** Two conditions or calculations of the same names, in the same order. */
+function sameNames(left: Fact, right: Fact): boolean {
+  const names = (fact: Fact) => (fact.atoms ?? []).flatMap((atom) => (atom.name ? [`${atom.name.of?.text ?? ""}.${atom.name.text}`] : []));
+  const mine = names(left);
+  return left.kind === right.kind && mine.length > 0 && mine.join(" ") === names(right).join(" ");
+}
 
 const words = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
 
@@ -608,17 +635,20 @@ function alike(fact: Fact, candidates: readonly Fact[]): Fact | undefined {
 
 /* -------------------------------------------------------------- as text */
 
-const LEAD: ReadonlyArray<LogicDifference["kind"]> = ["function", "condition", "calculation", "query", "field", "number", "text", "result", "order", "call"];
+const LEAD: ReadonlyArray<LogicDifference["kind"]> = ["function", "condition", "calculation", "query", "field", "number", "text", "result", "order", "call", "statement"];
 /** What is changed or gone comes before what is new, and a decision before a text. */
-const rank = (difference: LogicDifference) => (difference.before === null ? LEAD.length : 0) + LEAD.indexOf(difference.kind);
+export const rank = (difference: LogicDifference) => (difference.before === null ? LEAD.length : 0) + LEAD.indexOf(difference.kind);
 
 function display(fact: Fact): string {
   if (fact.kind === "text") return `${fact.number ? `${fact.number} ` : ""}"${withoutSecret(fact.text)}"`;
   if (fact.kind === "number" && fact.context) return `${fact.context.replace(/#\d+$/, "()")}: ${fact.text}`;
   if (fact.kind === "field" && fact.value) return `${fact.text}: ${fact.value}`;
   if (fact.kind === "call" || fact.kind === "query") return `${fact.text}()`;
-  return (fact.shown ?? fact.text).replace(/(["'`])((?:\\.|(?!\1)[^\\])*)\1/g, (_all, quote: string, text: string) => `${quote}${withoutSecret(text)}${quote}`);
+  return withoutKeys(fact.shown ?? fact.text);
 }
+
+/** Code whose texts are shortened where they may be a key. */
+const withoutKeys = (source: string) => source.replace(/(["'`])((?:\\.|(?!\1)[^\\])*)\1/g, (_all, quote: string, text: string) => `${quote}${withoutSecret(text)}${quote}`);
 
 /** A fact before and now, as the list shows the two. */
 function versions(before: Fact, now: Fact): [string, string] {
@@ -628,8 +658,11 @@ function versions(before: Fact, now: Fact): [string, string] {
   return [left, right];
 }
 
+/** The name of an environment variable, such as SMS4YOU_SENDER_NUMBER: words, each with a few digits at most. */
+const VARIABLE = /^[A-Z]+\d?[A-Z]*\d{0,2}(?:_(?:[A-Z]+\d?[A-Z]*\d{0,2}|\d{1,3}))+$/;
+
 /** The report is committed and shown, so a text that may be a key or an address with a password is not repeated. */
-const withoutSecret = (text: string) => ((text.match(/\w{16,}/g) ?? []).some((word) => /\d/.test(word) && /[A-Za-z]/.test(word)) || /:\/\/[^\s/:]*:[^\s/@]*@/.test(text) ? `${text.slice(0, 4)}… (${text.length} characters)` : text);
+const withoutSecret = (text: string) => ((text.match(/\w{16,}/g) ?? []).some((word) => /\d/.test(word) && /[A-Za-z]/.test(word) && !(word.length < 64 && VARIABLE.test(word))) || /:\/\/[^\s/:]*:[^\s/@]*@/.test(text) ? `${text.slice(0, 4)}… (${text.length} characters)` : text);
 
 const LONGEST = 160;
 const cut = (text: string, from: number) => `${from > 0 ? "…" : ""}${text.slice(from, from + LONGEST)}${from + LONGEST < text.length ? "…" : ""}`;
@@ -643,6 +676,10 @@ function excerpts(before: string, after: string): [string, string] {
   const from = Math.max(0, index - 40);
   return [cut(before, from), cut(after, from)];
 }
+
+/** Code of a statement for the list, and two versions of one from shortly before they differ, without what may be a key. */
+export const shownCode = (text: string): string => excerpt(withoutKeys(text));
+export const shownVersions = (before: string, after: string): [string, string] => excerpts(withoutKeys(before), withoutKeys(after));
 
 const spot = ({ file, line }: LogicPlace) => `${file}:${line}`;
 /** Code in a sentence, also when it holds backticks, the way Prettier writes it. */

@@ -459,7 +459,7 @@ export function checkOpenApiRoutes(record: ArchitectureRecord, files: ReadonlyMa
       rule: ROUTE_RULES.moduleNotMounted,
       severity: "error",
       message: `The ${name} module defines routes (${found.map((route) => `${route.method.toUpperCase()} ${route.path}`).join(", ")}), but ${routerFile} does not mount it, so none of them is served.`,
-      fix: `Export a router factory (for example ${factory}) from ${projectPath(record, `${record.moduleRules.root}/${name}/${record.moduleRules.publicEntry ?? "index.ts"}`)}, import it in ${routerFile} and mount it at the @praxis:routes anchor: router.use("/${name}", ${factory}(deps)).`,
+      fix: `Export a router factory (for example ${factory}) from ${projectPath(record, `${record.moduleRules.root}/${name}/${record.moduleRules.publicEntry ?? "index.ts"}`)}, import it in ${routerFile} and mount it at the @praxis:routes anchor: router.use(${factory}(deps)) when the module writes its paths in full, as the generators do, else router.use("/${name}", ${factory}(deps)).`,
     });
   }
   for (const route of served.values()) {

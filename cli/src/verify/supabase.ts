@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { readDotenv, throwawaySecret } from "./compose";
 import type { CommandSpec, Finding, VerifyContext } from "./types";
 import type { VerifyProject } from "./project";
-import { capabilityFunctionEnv, withoutUnreachableIssuers } from "./supabaseProbes";
+import { capabilityFunctionEnv, configTomlEnv, withoutUnreachableIssuers } from "./supabaseProbes";
 
 /**
  * The local Supabase stack for `praxiflow verify` (patterns 1.10).
@@ -51,6 +51,8 @@ export interface SupabaseStack {
   keys?: SupabaseKeys;
   /** The env file the functions are served with. */
   envFile: string;
+  /** Throwaway values for the variables config.toml reads with env(...): every command of the CLI reads that file. */
+  configEnv?: Record<string, string>;
   /** Unregisters the Ctrl-C cleanup. */
   release?: () => void;
 }
@@ -69,14 +71,20 @@ export function projectBinary(project: VerifyProject, name: "supabase" | "deno")
   return existsSync(local) ? local : name;
 }
 
+/** Whether supabase start gave up because a container was not healthy in time, which a busy computer causes as often as the project. */
+export const startedSlowly = (output: string): boolean => /health ?check|is not ready|\bunhealthy\b|not healthy/i.test(output);
+
+/** For a start that failed that way twice. */
+export const SLOW_START_FIX = "A container was not ready in time, also when it was tried again. Most often the computer is busy or Docker has too little memory: run the same command again when less is running. If it happens then too, run supabase start in the project and read the log of the container it names.";
+
 /** A Supabase CLI command against the copy. */
-export function supabaseCommand(context: VerifyContext, stack: Pick<SupabaseStack, "workdir">, args: string[]): CommandSpec {
+export function supabaseCommand(context: VerifyContext, stack: Pick<SupabaseStack, "workdir" | "configEnv">, args: string[]): CommandSpec {
   return {
     command: projectBinary(context.project, "supabase"),
     args: [...args, "--workdir", stack.workdir],
     cwd: context.project.root,
     display: `supabase ${args.join(" ")}`,
-    env: { NO_COLOR: "1", DO_NOT_TRACK: "1" },
+    env: { NO_COLOR: "1", DO_NOT_TRACK: "1", ...stack.configEnv },
   };
 }
 
@@ -142,6 +150,60 @@ export async function freePorts(count: number): Promise<number[]> {
 
 const PORT_LINE = /^(\s*)([a-z_]*port)(\s*=\s*)(\d+)(.*)$/;
 
+/** The line that starts a table of a TOML file, and the text up to the next one. */
+function tomlSection(toml: string, name: string): { header: RegExpExecArray | null; body: string } {
+  const header = new RegExp(`^[ \\t]*\\[[ \\t]*${name.replace(/\./g, "\\.")}[ \\t]*\\][^\\n]*$`, "m").exec(toml);
+  return { header, body: header ? toml.slice(header.index + header[0].length).split(/^[ \t]*\[/m)[0] : "" };
+}
+
+/** The CLI's own ports, for the settings a project leaves out. */
+const DEFAULT_PORTS: Readonly<Record<string, Readonly<Record<string, number>>>> = { api: { port: 54321 }, db: { port: 54322, shadow_port: 54320 }, local_smtp: { port: 54324 }, inbucket: { port: 54324 } };
+
+/**
+ * config.toml with a line for the port of the API and of the database, where
+ * it leaves them to the CLI's defaults: those would be the ports of a stack
+ * the person may be running, and only a port that is written down is replaced.
+ * `also` names more sections a caller needs.
+ */
+export function withPorts(toml: string, also: readonly string[] = []): string {
+  let text = toml;
+  for (const section of ["api", "db", ...also]) {
+    const { header, body } = tomlSection(text, section);
+    const missing = Object.entries(DEFAULT_PORTS[section]).filter(([key]) => !new RegExp(`^[ \\t]*${key}[ \\t]*=`, "m").test(body)).map(([key, port]) => `${key} = ${port}`);
+    if (missing.length === 0) continue;
+    if (header) text = `${text.slice(0, header.index + header[0].length)}\n${missing.join("\n")}${text.slice(header.index + header[0].length)}`;
+    else text = `${text.replace(/\n*$/, "\n")}\n[${section}]\n${missing.join("\n")}\n`;
+  }
+  return text;
+}
+
+/** The port the project's own stack has its API on. */
+export const ownApiPort = (toml: string): number => Number(/^[ \t]*port[ \t]*=[ \t]*(\d+)/m.exec(tomlSection(toml, "api").body)?.[1] ?? DEFAULT_PORTS.api.port);
+
+/**
+ * A file of an adopted project for a throwaway stack: an old migration or a
+ * function may name the live project, or the stack the person has running, and
+ * a trigger or a scheduled job would then call it. The live one becomes a name
+ * that no server has, the local one this stack's own gateway. (Auth takes no
+ * such name for a hook: rewriteConfigToml gives those the new port.)
+ */
+export function ownAddresses(text: string, apiPort?: number): string {
+  const away = text.replace(/\b([a-z0-9-]+(?:\.[a-z0-9-]+)*)\.supabase\.(?:co|com|in|red)\b/g, "$1.supabase.invalid");
+  return apiPort === undefined ? away : away.replace(new RegExp(`https?://(?:host\\.docker\\.internal|localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|172\\.17\\.0\\.1):${apiPort}\\b`, "g"), "http://kong:8000");
+}
+
+/** ownAddresses for every file of a copied supabase/ folder. */
+export function useOwnAddresses(folder: string, toml: string): void {
+  const apiPort = ownApiPort(toml);
+  for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !/\.(?:sql|toml|json|jsonc|[cm]?[jt]sx?)$/.test(entry.name)) continue;
+    const file = path.join(entry.parentPath ?? entry.path, entry.name);
+    const text = readFileSync(file, "utf8");
+    const changed = entry.name === "config.toml" ? ownAddresses(text) : ownAddresses(text, apiPort);
+    if (changed !== text) writeFileSync(file, changed);
+  }
+}
+
 /** How many `*port = n` settings config.toml has (each gets a free port). */
 export function portSettings(toml: string): number {
   return toml.split("\n").filter((line) => PORT_LINE.test(line)).length;
@@ -149,7 +211,9 @@ export function portSettings(toml: string): number {
 
 /**
  * config.toml for the copy: its own project_id, and the given ports in the
- * order the `*port = n` settings appear. Returns the API and database ports.
+ * order the `*port = n` settings appear. An address with the API's old port,
+ * such as the one of an Auth hook, gets the new one. Returns the API and
+ * database ports.
  */
 export function rewriteConfigToml(toml: string, projectId: string, ports: readonly number[]): { text: string; api?: number; db?: number; ports: Record<string, number> } {
   let section = "";
@@ -173,7 +237,9 @@ export function rewriteConfigToml(toml: string, projectId: string, ports: readon
     assigned[`${section}.${match[2]}`] = port;
     return `${match[1]}${match[2]}${match[3]}${port}${match[5]}`;
   });
-  return { text: lines.join("\n"), api, db, ports: assigned };
+  const text = lines.join("\n");
+  const old = new RegExp(`(//(?:host\\.docker\\.internal|localhost|127\\.0\\.0\\.1)):${ownApiPort(toml)}\\b`, "g");
+  return { text: api === undefined ? text : text.replace(old, `$1:${api}`), api, db, ports: assigned };
 }
 
 /** Names .env.example declares; secret-like ones it leaves empty get a throwaway value. */
@@ -205,7 +271,8 @@ export async function prepareWorkdir(context: VerifyContext): Promise<SupabaseSt
     },
   });
   const configFile = path.join(workdir, SUPABASE_FOLDER, "config.toml");
-  const toml = readFileSync(configFile, "utf8");
+  if (project.record?.adopted) useOwnAddresses(path.join(workdir, SUPABASE_FOLDER), readFileSync(configFile, "utf8"));
+  const toml = withPorts(readFileSync(configFile, "utf8"));
   const projectId = verifyProjectId(context.env.PRAXIS_RUNTIME_LABEL ? `${context.env.PRAXIS_RUNTIME_LABEL}-${project.name}` : project.name);
   const rewritten = rewriteConfigToml(withoutUnreachableIssuers(toml, context.env), projectId, await freePorts(portSettings(toml)));
   writeFileSync(configFile, rewritten.text);
@@ -220,6 +287,7 @@ export async function prepareWorkdir(context: VerifyContext): Promise<SupabaseSt
     dbPort: rewritten.db ?? 54322,
     ports: rewritten.ports,
     envFile,
+    configEnv: configTomlEnv(toml),
   };
 }
 
@@ -257,10 +325,35 @@ export function functionNames(project: VerifyProject): string[] {
   }
 }
 
+/** The migrations of an adopted project that came after the adoption, as one text; undefined for any other project. */
+export function laterMigrations(project: VerifyProject): string | undefined {
+  const last = project.record?.adopted?.lastMigration;
+  if (last === undefined) return undefined;
+  const directory = path.join(project.root, SUPABASE_FOLDER, "migrations");
+  const files = existsSync(directory) ? readdirSync(directory).filter((file) => file.endsWith(".sql") && file > last).sort() : [];
+  return files.map((file) => readFileSync(path.join(directory, file), "utf8")).join("\n");
+}
+
+/** Whether the project has the tables and functions of Praxis's foundation migration. An adopted one has them only if someone added them. */
+export const hasFoundation = (project: VerifyProject): boolean => /\bprivate\.operational_policy\b/.test(laterMigrations(project) ?? "private.operational_policy");
+
+/** Issues of functions that were there when the project was adopted are left out, until a later migration writes the function again. */
+export function newLintFindings(findings: readonly Finding[], project: VerifyProject): Finding[] {
+  const later = laterMigrations(project);
+  if (later === undefined) return [...findings];
+  return findings.filter(({ message }) => {
+    const name = /^(?:[\w$]+\.)?([\w$]+): /.exec(message)?.[1];
+    return name === undefined || new RegExp(`\\bfunction\\s+(?:"?[\\w$]+"?\\s*\\.\\s*)?"?${name.replace(/\$/g, "\\$")}"?\\s*\\(`, "i").test(later);
+  });
+}
+
 /** A path in the copy, as the project-relative path it came from. */
 export function fromWorkdir(file: string, project: VerifyProject, workdir?: string): string {
   let relative = file.replace(/^file:\/\//, "");
+  // Deno names a file by its real path, and the system's temporary folder may be a link.
+  const real = existsSync(project.root) ? realpathSync(project.root) : project.root;
   if (workdir && relative.startsWith(workdir)) relative = relative.slice(workdir.length).replace(/^[\\/]+/, "");
+  else if (relative.startsWith(`${real}${path.sep}`)) relative = path.relative(real, relative);
   else if (path.isAbsolute(relative)) relative = path.relative(project.root, relative);
   return relative.replace(/^\.\//, "").split(path.sep).join("/");
 }

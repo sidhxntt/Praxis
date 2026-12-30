@@ -144,17 +144,17 @@ These are the technical basics. Do not promise a ranking.`,
   },
   {
     id: "adopt",
-    title: "Move my Express backend to Praxis",
-    description: "Restructure an Express backend you already have, in place, with a check after every stage.",
-    where: "An existing Express backend",
+    title: "Move my backend to Praxis",
+    description: "Restructure a backend you already have (Express, Django, Gin, Supabase or Convex), in place, with a check after every stage.",
+    where: "An existing backend",
     prompt: `Move this backend to the Praxis architecture, in place. Praxis is the npm package praxiflow.
 
 1. In the repository's root folder, run \`npx praxiflow@latest adopt --check\`. It only reads. Show me every reason it gives against it, and the routes it found. If it says the project cannot be adopted, stop and explain my options.
-2. If something has to change first, such as an older Express or Prisma, tell me and wait for my yes. Do it as a change of its own.
+2. If something has to change first, such as an older framework, tell me and wait for my yes. Do it as a change of its own.
 3. Create a branch, run \`npx praxiflow@latest adopt\` and do the steps it prints. Show me the whole list of routes and ask whether one is missing.
-4. Commit after each piece of work, then run \`npx praxiflow@latest adopt --next\`. Fix what it reports and do the steps it prints, until it says the adoption is finished. It needs Docker and takes a few minutes each time.
-5. Never change a recorded behaviour test or a migration that is already there, and never work around a check. Use test values only: no real keys, and nothing that can send email or charge a card.
-6. At the end, tell me what behaves differently, what you left out, and what I must do before I deploy. Do not push or deploy.`,
+4. Commit after each piece of work, then run \`npx praxiflow@latest adopt --next\`. Fix what it reports and do the steps it prints, until it says the adoption is finished. It takes a few minutes each time, and needs Docker (not on Convex).
+5. Move and split files, but never change my business logic, an access rule, a recorded behaviour test or a migration that is already there, and never work around a check. If something looks wrong, tell me and leave it. Use test values only: no real keys, and nothing that can send email or charge a card.
+6. At the end, show me the whole list of code to read, and tell me what behaves differently, what you left out, and what I must do before I deploy. Do not push or deploy.`,
   },
   {
     id: "ask",
