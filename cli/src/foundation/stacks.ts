@@ -776,7 +776,7 @@ const CONVEX: StackDescriptor = {
     "Derived rows are written by the same mutation; actions change state only through internal mutations.",
     "Every table has an index for every query path; no unindexed .filter scans.",
   ],
-  checkedRules: [0, 1, 3],
+  checkedRules: [0, 3],
 };
 
 const SUPABASE: StackDescriptor = {
@@ -936,7 +936,7 @@ const SUPABASE: StackDescriptor = {
     "Never reference the service-role key in frontend code.",
     "Deploy order is fixed: secrets → migrations (supabase db push) → functions.",
   ],
-  checkedRules: [1, 2, 3],
+  checkedRules: [2, 3],
 };
 
 export const STACK_DESCRIPTORS: Readonly<Record<BackendKind, StackDescriptor>> = {

@@ -140,16 +140,24 @@ function layersTable(record: ArchitectureRecord): string {
   );
 }
 
-/** Rules every record states, derived from its machine-readable fields. A check enforces each of them. */
-export function moduleRuleLines(record: ArchitectureRecord): string[] {
+/**
+ * Rules every record states, derived from its machine-readable fields, as the ones a check
+ * enforces and the ones nothing does: Supabase has no import checker, the files of a Go
+ * package do not import each other, and Convex's ESLint rules cover _shared/ but not
+ * schema.ts or crons.ts.
+ */
+function moduleRules(record: ArchitectureRecord): { checked: string[]; guidance: string[]; all: string[] } {
   const rules = record.moduleRules;
+  const kind = backendKind(record);
   const lines: string[] = [];
+  const guidance: string[] = [];
   const root = code(`${rules.root}/<feature>/`);
   lines.push(`Each feature lives in ${root}${rules.publicEntry ? ` and has its own ${code(rules.publicEntry)}` : ""}.`);
   const layer = layerById(record, rules.layer);
   const crossFeature = layer ? layer.mayImport.includes(`${rules.layer}:public`) : false;
   if (!crossFeature) {
     lines.push("A feature never imports another feature's files.");
+    if (kind === "supabase") guidance.push(lines[lines.length - 1]);
   } else if (rules.publicFiles.length) {
     lines.push(`Another feature is imported only through ${list(rules.publicFiles.map(code))}; never its ${either(rules.internal.map(code))}.`);
   } else {
@@ -158,6 +166,7 @@ export function moduleRuleLines(record: ArchitectureRecord): string[] {
   if (rules.flow.length > 1) {
     const stages = rules.flow.map((stage) => stage.map(code).join(" / ")).join(" → ");
     lines.push(`Call order inside a feature: ${stages}. A file imports only the next stage, never an earlier one and never one further down.`);
+    if (kind === "supabase" || kind === "gin") guidance.push(lines[lines.length - 1]);
   }
   if (rules.dataAccess) {
     lines.push(`Data access (${list(rules.dataAccess.targets.map(code))}) happens only in ${list(rules.dataAccess.allowedIn.map(code))}.`);
@@ -165,11 +174,19 @@ export function moduleRuleLines(record: ArchitectureRecord): string[] {
   lines.push(`Every feature has a test (${list(rules.tests.map(code))}).`);
   lines.push(`Only ${list(record.envAccess.map(code))} read the environment; everything else receives config.`);
   const consumers = record.layers.filter((item) => item.id !== rules.layer && !item.mayImport.includes("*") && !item.mayImport.some((target) => target.replace(/:public$/, "") === rules.layer));
-  if (consumers.length) lines.push(`${list(consumers.map((item) => code(item.id)))} never import from ${code(rules.layer)}.`);
+  if (consumers.length) {
+    lines.push(`${list(consumers.map((item) => code(item.id)))} never import from ${code(rules.layer)}.`);
+    if (record.architecture === "serverless") guidance.push(lines[lines.length - 1]);
+  }
   if (record.contracts.openapi) {
     lines.push(`Every route appears in ${code(record.contracts.openapi)} and every path there exists in the router (the contract test enforces it).`);
   }
-  return lines;
+  return { checked: lines.filter((line) => !guidance.includes(line)), guidance, all: lines };
+}
+
+/** Every rule of moduleRules, in order. */
+export function moduleRuleLines(record: ArchitectureRecord): string[] {
+  return moduleRules(record).all;
 }
 
 /** The stack's own rules, as the ones a check enforces and the ones that are guidance. */
@@ -183,6 +200,8 @@ function stackRules(record: ArchitectureRecord): { checked: string[]; guidance: 
     ],
   };
 }
+
+const numbered = (rules: string[]) => rules.map((rule, index) => `${index + 1}. ${rule}`).join("\n");
 
 const CHECKED = "A check fails when one of these is broken:";
 const GUIDANCE = "Guidance: no check enforces these in full, so keep to them yourself:";
@@ -249,7 +268,7 @@ export function renderAgentsMd(record: ArchitectureRecord, options: RenderOption
       .join("\n\n"),
     "## Rules",
     ...(checksPassedDatabase(record.praxisVersion)
-      ? [CHECKED, bullets([...moduleRuleLines(record), ...stackRules(record).checked]), GUIDANCE, bullets(stackRules(record).guidance)]
+      ? [CHECKED, bullets([...moduleRules(record).checked, ...stackRules(record).checked]), GUIDANCE, bullets([...moduleRules(record).guidance, ...stackRules(record).guidance])]
       : [bullets([...moduleRuleLines(record), ...descriptor.rules])]),
     "## Contracts",
     contractsTable(record),
@@ -307,8 +326,9 @@ export function renderArchitectureMd(record: ArchitectureRecord, options: Render
     `A file belongs to the first layer whose paths match it. A layer may always import its own files.\n\n${layersTable(record)}`,
     ...record.layers.map((layer) => layerSection(record, layer)),
     "## Dependency rules",
-    checksPassedDatabase(record.praxisVersion) && CHECKED,
-    moduleRuleLines(record).map((rule, index) => `${index + 1}. ${rule}`).join("\n"),
+    ...(checksPassedDatabase(record.praxisVersion)
+      ? [CHECKED, numbered(moduleRules(record).checked), moduleRules(record).guidance.length > 0 && GUIDANCE, moduleRules(record).guidance.length > 0 && bullets(moduleRules(record).guidance)]
+      : [numbered(moduleRuleLines(record))]),
     "## Stack conventions",
     ...(checksPassedDatabase(record.praxisVersion)
       ? [stackRules(record).checked.length > 0 && CHECKED, stackRules(record).checked.length > 0 && bullets(stackRules(record).checked), GUIDANCE, bullets(stackRules(record).guidance)]

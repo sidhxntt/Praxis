@@ -724,8 +724,11 @@ export function checkGoImports(record: ArchitectureRecord, files: ProjectFiles):
  * project's dependencies.
  */
 const DATABASE_ACCESS = /\.\s*db\b|\[\s*["'`]db["'`]\s*\]|[{,]\s*db\s*[,}:=]/;
-/** What only a Convex database has, for one handed on under another name: `store.query("tasks")`, `.withIndex(...)`. */
-const DATABASE_CALL = /\.\s*(?:query|insert)\s*\(\s*["'`]|\.\s*with(?:Search)?Index\s*\(/;
+/**
+ * What only a Convex database has, for one handed on under another name: `store.query("tasks")`,
+ * `store.insert("tasks", ...)`, `.withIndex(...)`. Another client's `pool.query("SELECT 1")` names no table.
+ */
+const DATABASE_CALL = /\.\s*query\s*\(\s*(["'`])\w+\1\s*\)|\.\s*insert\s*\(\s*(["'`])\w+\2\s*,|\.\s*with(?:Search)?Index\s*\(/;
 /** The two foundation stores that own the private tables. */
 const CONVEX_STORES = ["_shared/rateLimit.ts", "_shared/idempotency.ts"];
 
@@ -765,9 +768,12 @@ export function checkConvexDataAccess(record: ArchitectureRecord, files: Project
     const feature = inFeature ? file.relative.split("/")[0] : undefined;
     const lines = codeLines(file.source);
     const reached = lines.some((text) => DATABASE_ACCESS.test(text));
-    (reached ? lines : maskSource(file.source, "typescript").code.split("\n")).forEach((text, index) => {
+    const masked = maskSource(file.source, "typescript");
+    const code = masked.code.split("\n");
+    (reached ? lines : masked.text.split("\n")).forEach((text, index) => {
       const match = (reached ? DATABASE_ACCESS : DATABASE_CALL).exec(text);
-      if (!match) return;
+      // In the code, not inside a string.
+      if (!match || (!reached && code[index][match.index] !== ".")) return;
       const what = match[0].trim().replace(/\s*\(.*$/, "(...)");
       const action = name === "actions.ts" || /\b(?:httpAction|internalAction|action)\s*\(/.test(file.source);
       findings.push({

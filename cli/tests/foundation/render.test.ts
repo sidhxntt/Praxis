@@ -15,6 +15,7 @@ import {
   SERVERLESS_LAYOUT_STATEMENT,
   STACK_DESCRIPTORS,
 } from "../../src/foundation";
+import { moduleRuleLines } from "../../src/foundation/render";
 import { DECISION, INPUTS, KINDS, recordFor } from "./fixtures";
 
 const NAME = { projectName: "shop" };
@@ -111,7 +112,28 @@ describe("rules a check enforces, and guidance", () => {
     expect(checked).toContain("Every feature has a test");
     const { rules, checkedRules } = STACK_DESCRIPTORS[kind];
     rules.forEach((rule, index) => expect(checkedRules.includes(index) ? checked : guidance).toContain(`- ${rule}`));
-    expect(rulesOf(renderArchitectureMd(record), "Stack conventions")).toContain(`${GUIDANCE}${guidance.trimEnd()}`);
+    const conventions = rulesOf(renderArchitectureMd(record), "Stack conventions").split(GUIDANCE);
+    rules.forEach((rule, index) => expect(conventions[checkedRules.includes(index) ? 0 : 1]).toContain(`- ${rule}`));
+  });
+
+  // Nothing reads these: Supabase has no import checker, and the files of a Go package do not import each other.
+  it.each([
+    ["supabase", ["A feature never imports another feature's files.", "Call order inside a feature", "never import from `functions`", "policies wrap auth.uid()"]],
+    ["gin", ["Call order inside a feature"]],
+    ["convex", ["never import from `modules`", "never trust a user id from args"]],
+    ["express", []],
+    ["django", []],
+  ] as const)("%s: a rule nothing checks is guidance, in both files", (kind, unchecked) => {
+    const record = at(kind, "2.6.1");
+    const [checked, guidance] = rulesOf(renderAgentsMd(record), "Rules").split(GUIDANCE);
+    const architecture = rulesOf(renderArchitectureMd(record), "Dependency rules").split(GUIDANCE);
+    for (const rule of unchecked) {
+      expect(checked).not.toContain(rule);
+      expect(guidance).toContain(rule);
+      expect(architecture[0]).not.toContain(rule);
+    }
+    expect(architecture).toHaveLength(unchecked.length ? 2 : 1);
+    for (const line of moduleRuleLines(record)) expect(architecture.join("")).toContain(line);
   });
 
   it("names what doctor --architecture finds from the release that finds it, and leaves older files as they are", () => {

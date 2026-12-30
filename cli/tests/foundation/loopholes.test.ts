@@ -46,6 +46,7 @@ describe("the database passed in as an argument (Express)", () => {
     ["a model in two words", "deps.db.orderItem.create({ data });"],
     ["a call over several lines", "deps.db\n  .user\n  .count();"],
     ["optional chaining", "db?.user?.deleteMany();"],
+    ["a client cast to another type", "(db as any).user.findMany(); (deps.db as unknown as Db).orderItem.count();"],
     ["a transaction", "await store.$transaction(async (tx) => run(tx));"],
     ["raw SQL", "await store.$queryRaw`SELECT 1`;"],
     ["an indexed model", "db[model].findMany();"],
@@ -63,6 +64,7 @@ describe("the database passed in as an argument (Express)", () => {
     ["a platform adapter", "src/platform/locks.ts", "db.$transaction(run);"],
     ["index.ts handing the client to the repository", "src/modules/users/index.ts", "createUsersService({ users: createUsersRepository(deps.db) });"],
     ["a repository in an object, named like a model", ROUTES, "repositories.user.create(input); repositories.user.update(id, input); repositories.user.count();"],
+    ["a repository or a service whose arguments look like Prisma's", ROUTES, "deps.repositories.user.findMany({ where, take: 20 }); usersRepository.user.create({ data }); services.user.update({ data });"],
     ["the database's configuration", ROUTES, "const user = config.database.user;"],
     ["a comment", ROUTES, "// db.user.findMany() belongs in repository.ts\n/* db.$transaction */"],
     ["a string", ROUTES, 'log("db.user.findMany() is slow", `db.$queryRaw`);'],
@@ -86,6 +88,8 @@ describe("the database outside the data-access file on the other stacks", () => 
       "backend/modules/orders/views.py": "def index(request):\n    return get_user_model().objects.filter(active=True)\n",
       "backend/modules/orders/services.py": 'def total(model):\n    # model.objects.all()\n    """model.objects.all()"""\n    with connection.cursor() as cursor:\n        pass\n',
       "backend/modules/orders/repositories.py": "rows = Order.objects.all()\n",
+      "backend/modules/orders/models/order.py": "class Order(models.Model):\n    def siblings(self):\n        return Order.objects.all()\n",
+      "backend/modules/orders/repositories/orders.py": "rows = Order.objects.all()\n",
       "backend/modules/orders/migrations/0002_fill.py": "Order.objects.update(total=0)\n",
       "backend/modules/orders/tests/test_views.py": "Order.objects.all()\n",
     };
@@ -100,10 +104,17 @@ describe("the database outside the data-access file on the other stacks", () => 
     for (const body of ["h.repo.db.QueryRow(ctx, sql)", "rows, err := h.db.Query(c.Request.Context(), `SELECT 1`)", "_, err := db.Exec(ctx, sql, id)", "tx, err := db.Begin(ctx)"]) {
       expect(check("gin", handler(body)).map((finding) => [finding.line, finding.severity]), body).toEqual([[4, "error"]]);
     }
-    for (const body of ['c.Query("limit")', "pipe.Exec(ctx)", "h.service.List(ctx, page)", "// db.QueryRow(ctx, sql)"]) {
+    for (const body of ['c.Query("limit")', "pipe.Exec(ctx)", "h.service.List(ctx, page)", "h.service.Query(c.Request.Context(), filter)", "s.repo.Query(ctx, filter)", "s.ordersRepository.Begin(ctx)", "s.github.Query(ctx, &query, variables)", "// db.QueryRow(ctx, sql)"]) {
       expect(check("gin", handler(body)), body).toEqual([]);
     }
     expect(check("gin", { "internal/modules/orders/repository.go": "package orders\n\nvar row = r.db.QueryRow(ctx, sql)\n" })).toEqual([]);
+  });
+
+  it("Convex: leaves other clients alone, whose first argument is no table name", () => {
+    for (const code of ['pool.query("SELECT 1 FROM tasks");', "pool.query(`SELECT 1`, [id]);", "index.query('hello world', { topK: 5 });", "editor.insert('some text');", 'const text = "store.query(tasks)";']) {
+      expect(check("convex", { "convex/tasks/helpers.ts": code }), code).toEqual([]);
+    }
+    expect(check("convex", { "convex/tasks/helpers.ts": 'store.insert("tasks", { title });' })).toHaveLength(1);
   });
 
   it("Convex: a database handed on under another name", () => {

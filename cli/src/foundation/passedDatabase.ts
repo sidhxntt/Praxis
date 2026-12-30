@@ -10,8 +10,8 @@
  *
  * (Convex: checkConvexDataAccess.) To give few false alarms, a Prisma call
  * needs a model of the project's schema, and either a receiver with a
- * database's name or an argument only Prisma takes: a service that calls
- * `repositories.user.create(input)` is not reported.
+ * database's name or an argument only Prisma takes. A call on a repository or
+ * a service is the way it should be, whatever its method and arguments are.
  */
 import { checksPassedDatabase } from "../agentDocs/agentSetup";
 import { matchesAnyGlob } from "./glob";
@@ -38,6 +38,10 @@ interface Access {
 const PRISMA_OPERATIONS =
   "findMany|findUnique|findUniqueOrThrow|findFirst|findFirstOrThrow|create|createMany|createManyAndReturn|update|updateMany|updateManyAndReturn|upsert|delete|deleteMany|count|aggregate|groupBy";
 const DATABASE_NAME = /^(?:_?db|database|prisma|prismaClient|tx|trx)$/i;
+/** `(db as any)`, up to its closing parenthesis. */
+const CAST_DATABASE = /(?<![\w$])(?:db|database|prisma|tx)\s+as\s[^()]*$/;
+/** `repositories.user.findMany({ where })`: a module's own code, not the client. */
+const REPOSITORY_NAME = /(?:repo(?:s|sitory|sitories)?|services?)$/i;
 const DOT = String.raw`\s*(?:\?\.|!?\.)\s*`;
 /** Where a client is read from: `deps.db`, `this.prisma`, `tx`. */
 const CLIENT = String.raw`(?:[\w$]+\s*\??\.\s*)*(?:db|prisma|tx)`;
@@ -57,7 +61,8 @@ function prismaAccess(code: string, models: ReadonlySet<string>): Access[] {
   for (const match of code.matchAll(PRISMA_CALL)) {
     const [, receiver, model, operation, argument] = match;
     if (models.size && !models.has(model)) continue;
-    if (!DATABASE_NAME.test(receiver) && !(models.size && PRISMA_ARGUMENT.test(argument))) continue;
+    const named = DATABASE_NAME.test(receiver) || (receiver === ")" && CAST_DATABASE.test(code.slice(Math.max(0, match.index - 200), match.index)));
+    if (!named && (REPOSITORY_NAME.test(receiver) || !(models.size && PRISMA_ARGUMENT.test(argument)))) continue;
     found.push({ index: match.index, what: `${/^[\w$]/.test(receiver) ? `${receiver}.` : ""}${model}.${operation}(...)` });
   }
   for (const match of code.matchAll(PRISMA_CLIENT_CALL)) found.push({ index: match.index, what: match[1] });
@@ -85,9 +90,12 @@ function prismaModels(record: ArchitectureRecord, files: ReadonlyMap<string, str
 }
 
 const DJANGO_ACCESS = /\.\s*objects\s*\.\s*\w+|\bconnections?\s*(?:\[[^\]\n]*\]\s*)?\.\s*cursor\s*\(/g;
-/** What tells pgx from Gin's own c.Query("name") and from a Redis pipeline's Exec(ctx): a context, then the SQL. */
+/**
+ * What tells pgx from Gin's own c.Query("name") and from a Redis pipeline's Exec(ctx): a context, then the SQL,
+ * which is never &query (a GraphQL client). A repository's or a service's own Query(ctx, filter) is not pgx either.
+ */
 const GO_CONTEXT = String.raw`(?:c|\w*[cC]tx|[\w.]+\.Context\(\)|context\.\w+\(\))`;
-const GO_ACCESS = new RegExp(String.raw`\.(?:QueryRow\(|(?:Query|Exec)\(\s*${GO_CONTEXT}\s*,|(?:SendBatch|CopyFrom|BeginTx)\(\s*${GO_CONTEXT}\s*,|Begin\(\s*${GO_CONTEXT}\s*\))`, "g");
+const GO_ACCESS = new RegExp(String.raw`(?<!(?:[rR]epo(?:s|sitory|sitories)?|[sS]ervices?|[sS]vc)\s*)\.(?:QueryRow\(|(?:Query|Exec)\(\s*${GO_CONTEXT}\s*,(?!\s*&)|(?:SendBatch|CopyFrom|BeginTx)\(\s*${GO_CONTEXT}\s*,|Begin\(\s*${GO_CONTEXT}\s*\))`, "g");
 
 function patternAccess(code: string, pattern: RegExp): Access[] {
   return [...code.matchAll(pattern)].map((match) => ({
@@ -112,8 +120,9 @@ export function checkPassedDatabase(record: ArchitectureRecord, files: ReadonlyM
     const relative = backendRelative(record, path);
     if (!relative || !matchesAnyGlob(relative, record.sources.include) || matchesAnyGlob(relative, [...record.sources.exclude, ...record.tests])) continue;
     const file = featureForPath(record, relative)?.file;
-    // A Django migration may query: it is part of the schema.
+    // A Django migration may query: it is part of the schema. And models.py may be a package, models/order.py.
     if (!file || allowed.includes(file) || file.startsWith("migrations/")) continue;
+    if (kind === "django" && allowed.some((name) => file.startsWith(name.replace(/\.py$/, "/")))) continue;
     const { code } = maskSource(files.get(path) as string, record.language);
     const found = kind === "express" ? prismaAccess(code, models) : patternAccess(code, kind === "django" ? DJANGO_ACCESS : GO_ACCESS);
     const byLine = new Map<number, string>();
