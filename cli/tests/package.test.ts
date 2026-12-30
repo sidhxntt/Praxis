@@ -122,8 +122,10 @@ describe("published package contents", () => {
   // module has its own header and async helper, 31 kB together. 1,756 files, 16,102,000 bytes and
   // 8,277,000 packed. A stack that is added to adopt brings its own allowance, with the reason,
   // in tests/adopt/stacks/<id>/budget.json, so these three stay what they are.
+  // Keeping stored Idempotency-Key answers with the credentials that got them is 4 kB of template
+  // code and tests; the unpacked budget has 20 kB more, with some room for fixes like it.
   const PACKED_BUDGET = 8_300_000;
-  const UNPACKED_BUDGET = 16_110_000;
+  const UNPACKED_BUDGET = 16_130_000;
   const ENTRY_BUDGET = 1_756;
 
   it("stays inside the package size budget", async () => {
