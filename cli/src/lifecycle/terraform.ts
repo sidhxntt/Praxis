@@ -22,8 +22,8 @@ interface Declaration {
   text: string;
 }
 
-/** The files that share those names: the Terraform, and the guide with commands for it. */
-const TERRAFORM_FILE = /^(?:backend\/)?infra\/terraform\/(?!(?:.*_)?override\.tf$)[^/]+\.tf$/;
+/** The files that share those names: the Terraform (which skips hidden files), and the guide with commands for it. */
+const TERRAFORM_FILE = /^(?:backend\/)?infra\/terraform\/(?!\.|(?:.*_)?override\.tf$)[^/]+\.tf$/;
 const GUIDE = /^(?:backend\/)?docs\/disaster-recovery\.md$/;
 
 /**
@@ -246,9 +246,9 @@ export async function leaveOutUnfit(
   const theirs = texts(foundation);
   const ours = new Map<string, string>();
   for (const folder of new Set([...theirs.keys()].map((file) => path.posix.dirname(file)))) {
-    for (const name of await readdir(path.join(root, folder)).catch(() => [])) {
-      const file = `${folder}/${name}`;
-      if (TERRAFORM_FILE.test(file) || GUIDE.test(file)) ours.set(file, await readFile(path.join(root, file), "utf8"));
+    for (const entry of await readdir(path.join(root, folder), { withFileTypes: true }).catch(() => [])) {
+      const file = `${folder}/${entry.name}`;
+      if (!entry.isDirectory() && (TERRAFORM_FILE.test(file) || GUIDE.test(file))) ours.set(file, await readFile(path.join(root, file), "utf8"));
     }
   }
 

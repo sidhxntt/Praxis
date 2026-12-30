@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { validateConfig } from "../../src/config/schema";
 import { addModule } from "../../src/lifecycle/add";
+import { formatAddResult } from "../../src/lifecycle/cli";
 import { runDoctor } from "../../src/lifecycle/doctor";
 import { sha256 } from "../../src/lifecycle/fingerprints";
 import { addModuleToConfig } from "../../src/lifecycle/modules";
@@ -21,8 +22,8 @@ afterEach(cleanupScratch);
 type Cloud = "aws" | "azure" | "gcp";
 const options = { praxisVersion: VERSION, install: false };
 const read = (project: string, file: string) => readFile(path.join(project, file), "utf8");
-const terraform = (cloud: Cloud) => validateConfig({
-  schemaVersion: 4, name: "app", shape: "backend", packageManager: "npm",
+const terraform = (cloud: Cloud, shape: object = { shape: "backend" }) => validateConfig({
+  schemaVersion: 4, name: "app", ...shape, packageManager: "npm",
   backend: { architecture: "server", stack: "express", auth: { provider: "jwt" }, capabilities: { requested: [] }, infrastructure: { kubernetes: true, terraform: cloud } },
 });
 
@@ -82,6 +83,8 @@ describe("praxiflow add on the Terraform of an earlier Praxis", { timeout: 120_0
   it("names the manifest that needs a file left out", async () => {
     const result = await addModule("search", { ...options, cwd: await older("aws") });
     expect(result.steps[1].do).toContain("Deploy k8s/base/elasticsearch.yaml only after it is applied.");
+    // Nobody edited these files, so the output does not say so.
+    expect(formatAddResult(result, false)).toContain("To do by hand:\n");
   });
 
   it("leaves main.tf alone when its change needs a variable of a file left out", async () => {
@@ -105,6 +108,15 @@ describe("praxiflow add on the Terraform of an earlier Praxis", { timeout: 120_0
     expect(await read(project, "infra/terraform/main.tf")).toContain("var.recovery");
     expect(result.steps).toHaveLength(1);
     expect(result.steps[0].do).toContain("the output database_secret_arn, the output edge_address");
+  });
+
+  it("names the folders of a fullstack project, whose Terraform is under backend/", async () => {
+    const project = await generate(terraform("azure", { shape: "fullstack", frontend: { framework: "vite", language: "typescript" } }));
+    const main = path.join(project, "backend/infra/terraform/main.tf");
+    await writeFile(main, await readFile(path.join(__dirname, "fixtures/praxis-2.5.1/azure.main.tf"), "utf8"));
+    const result = await addModule("redis-cache", { ...options, cwd: project, dryRun: true });
+    expect(result.steps.map((step) => step.file)).toEqual(["backend/infra/terraform/main.tf", "backend/infra/terraform/cache.tf"]);
+    expect(result.notes.join("\n")).toContain("take backend/infra/terraform/, backend/k8s/, backend/docs/disaster-recovery.md and backend/.checkov.yaml from a fresh copy");
   });
 
   it("says the same in a dry run, and writes nothing", async () => {
@@ -136,6 +148,16 @@ describe("praxiflow add on today's Terraform", { timeout: 120_000 }, () => {
     expect((await addModule("redis-cache", { ...options, cwd: project, dryRun: true })).steps).toHaveLength(2);
     await writeFile(path.join(project, "infra/terraform/network.tf"), subnet);
     expect(await addModule("redis-cache", { ...options, cwd: project })).toMatchObject({ status: "added", steps: [] });
+  });
+
+  it("reads only what Terraform reads: no folder, no editor's lock or hidden copy", async () => {
+    const project = await generate(terraform("aws"));
+    const folder = path.join(project, "infra/terraform");
+    await mkdir(path.join(folder, "old.tf"));
+    await symlink("someone@computer.1234", path.join(folder, ".#main.tf"));
+    await writeFile(path.join(folder, ".cache.tf"), 'output "cache_address" { value = "redis.internal" }\n');
+    expect(await addModule("redis-cache", { ...options, cwd: project })).toMatchObject({ status: "added", steps: [] });
+    expect(existsSync(path.join(folder, "cache.tf"))).toBe(true);
   });
 
   it("leaves out a file that declares what the project has already", async () => {

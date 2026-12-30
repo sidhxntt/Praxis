@@ -346,10 +346,11 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
       // The Terraform of an earlier Praxis may lack what a module's files refer to, and would then refuse them all.
       const unfit = await leaveOutUnfit(project.root, after.tree, results, added, displayModuleId(change.module), steps);
       if (unfit.length > 0) {
+        const folder = unfit[0].startsWith("backend/") ? "backend/" : "";
         for (const file of unfit) changes.splice(changes.findIndex((item) => item.path === file), 1);
         notes.push(
           `This project's Terraform differs from what Praxis ${running} writes, so what does not fit it was left out: ${unfit.join(", ")}. ` +
-            `If you have never applied it, take infra/terraform/, k8s/, docs/disaster-recovery.md and .checkov.yaml from a fresh copy instead of doing the steps for them: praxiflow --config ${CONFIG_FILE} --out <new folder>. ` +
+            `If you have never applied it, take ${["infra/terraform/", "k8s/", "docs/disaster-recovery.md"].map((item) => folder + item).join(", ")} and ${folder}.checkov.yaml from a fresh copy instead of doing the steps for them: praxiflow --config ${CONFIG_FILE} --out <new folder>. ` +
             "If it is running, do the steps, and read terraform plan before you apply.",
         );
       }
