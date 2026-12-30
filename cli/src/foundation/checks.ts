@@ -288,10 +288,16 @@ interface TableState {
   rls: boolean;
 }
 
-/** The migration files, in the order Supabase applies them (by file name). */
+/** Whether a migration was there before the project was adopted: it may be applied on a live database, so it never changes. */
+const isOldMigration = (record: ArchitectureRecord, path: string): boolean =>
+  record.adopted !== undefined && (path.split("/").pop() as string) <= record.adopted.lastMigration;
+
+const ADOPTED = "It was there when the project was adopted, so this is a note.";
+
+/** The migration files, in the order Supabase applies them (by file name). It skips one whose name has no number in front. */
 function migrationFiles(record: ArchitectureRecord, map: Files): string[] {
   const migrations = projectPath(record, record.contracts.migrations ?? "supabase/migrations");
-  return sortedPaths(map).filter((path) => path.startsWith(`${migrations}/`) && path.endsWith(".sql"));
+  return sortedPaths(map).filter((path) => path.startsWith(`${migrations}/`) && /\/\d+_[^/]*\.sql$/.test(path));
 }
 
 /**
@@ -351,17 +357,21 @@ export function supabaseMigrationTables(record: ArchitectureRecord, files: Proje
 
 export function checkSupabaseRls(record: ArchitectureRecord, files: ProjectFiles): Finding[] {
   if (backendKind(record) !== "supabase") return [];
-  const tables = migrationTables(record, toMap(files));
+  const map = toMap(files);
+  const tables = migrationTables(record, map);
+  // What was open on the day of the adoption, by the migrations of that day alone.
+  const before = record.adopted ? migrationTables(record, new Map([...map].filter(([path]) => isOldMigration(record, path)))) : new Map<string, TableState>();
   const findings: Finding[] = [];
   for (const name of [...tables.keys()].sort()) {
     const state = tables.get(name) as TableState;
     if (state.rls || !name.startsWith("public.")) continue;
+    const old = isOldMigration(record, state.file) && before.get(name)?.rls === false;
     findings.push({
       file: state.file,
       line: state.line,
       rule: CHECK_RULES.supabaseRls,
-      severity: "error",
-      message: `Table ${name} does not have row level security enabled.`,
+      severity: old ? "info" : "error",
+      message: `Table ${name} does not have row level security enabled.${old ? ` ${ADOPTED}` : ""}`,
       fix: `Add a new migration with \`alter table ${name} enable row level security;\` and its policies (or \`revoke all on ${name} from public, anon, authenticated;\` if it is not a client API). Never edit an applied migration.`,
     });
   }
@@ -387,10 +397,15 @@ export function checkSupabaseMigrationHeaders(record: ArchitectureRecord, files:
   if (backendKind(record) !== "supabase") return [];
   const map = toMap(files);
   const findings: Finding[] = [];
+  const old: string[] = [];
   for (const path of migrationFiles(record, map)) {
     const header = leadingComments(map.get(path) as string);
     const missing = MIGRATION_HEADER_LABELS.filter((label) => !new RegExp(`^--\\s*${label}\\b[^:\\n]*:`, "im").test(header));
     if (missing.length === 0) continue;
+    if (isOldMigration(record, path)) {
+      old.push(path);
+      continue;
+    }
     findings.push({
       file: path,
       line: 1,
@@ -398,6 +413,17 @@ export function checkSupabaseMigrationHeaders(record: ArchitectureRecord, files:
       severity: "warning",
       message: `${path} has no header line for ${missing.join(", ")}: a migration says what it does, why, and whether it is reversible and how.`,
       fix: `Add comment lines at the top: \`-- What: …\`, \`-- Why: …\` and \`-- Reversible: yes (how) | no (why)\`. praxiflow add migration <name> writes them for a new migration.`,
+    });
+  }
+  // One note for all of them: there may be hundreds, and this is read after every change.
+  if (old.length) {
+    findings.push({
+      file: old[0],
+      line: 1,
+      rule: CHECK_RULES.supabaseMigrationHeader,
+      severity: "info",
+      message: `${old.length} migration${old.length === 1 ? "" : "s"} up to ${record.adopted!.lastMigration} ${old.length === 1 ? "has" : "have"} no header that says what a migration does, why, and whether it is reversible. They were there when the project was adopted, so this is a note.`,
+      fix: "Nothing: an applied migration never changes. New ones have the header.",
     });
   }
   return findings;
@@ -485,12 +511,19 @@ export function checkSupabaseVerifyJwt(record: ArchitectureRecord, files: Projec
     const entry = `${functionsRoot}/${fn.name}/${record.moduleRules.publicEntry ?? "index.ts"}`;
     const source = map.get(entry);
     if (source !== undefined && hasVerifier(source)) continue;
+    const before = record.adopted?.functions[fn.name];
+    // Open before the adoption, and still there: how it checks its caller is the project's own.
+    const old = source !== undefined && before?.verifyJwt === false;
     findings.push({
       file: configPath,
       line: fn.line,
       rule: CHECK_RULES.supabaseVerifyJwt,
-      severity: "error",
-      message: source === undefined
+      severity: old ? "info" : "error",
+      message: old
+        ? `Function ${fn.name} sets verify_jwt = false and calls no verifier from _shared/auth.ts. ${ADOPTED} Make sure that it checks its caller itself.`
+        : before?.verifyJwt
+        ? `Function ${fn.name} was called with a verified JWT only when the project was adopted. Now it sets verify_jwt = false, and ${entry} calls no verifier from _shared/auth.ts.`
+        : source === undefined
         ? `Function ${fn.name} sets verify_jwt = false, and ${entry} does not exist to verify its caller.`
         : `Function ${fn.name} sets verify_jwt = false, but ${entry} calls no verifier from _shared/auth.ts and has no @praxis:public marker.`,
       fix: `In ${entry}, call verifyWebhookSecret, verifyStandardWebhook or the operator check from _shared/auth.ts before any work, or add \`// @praxis:public <reason>\` with a rate limit; otherwise set verify_jwt = true.`,

@@ -37,6 +37,8 @@ export interface ArchitectureRecord {
   apiPrefix?: string;
   /** How the runtime phase reaches the API; defaults in steps/runtime.ts. */
   runtime?: { service?: string; port?: number; healthPaths?: string[] };
+  /** Supabase, for a project that was adopted: its last migration and its Edge Functions of that day. */
+  adopted?: { lastMigration: string; functions: string[] };
 }
 
 export interface VerifyProject {
@@ -232,6 +234,8 @@ function normaliseRecord(raw: Json): ArchitectureRecord {
   }
   if (Array.isArray(raw.capabilities)) record.capabilities = raw.capabilities.filter((item): item is string => typeof item === "string");
   if (asString(raw.apiPrefix) !== undefined) record.apiPrefix = raw.apiPrefix as string;
+  const adopted = asObject(raw.adopted);
+  if (adopted && asString(adopted.lastMigration)) record.adopted = { lastMigration: adopted.lastMigration as string, functions: Object.keys(asObject(adopted.functions) ?? {}) };
   const runtime = asObject(raw.runtime);
   if (runtime) {
     record.runtime = {};

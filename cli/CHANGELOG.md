@@ -4,10 +4,22 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 
 ## Unreleased
 
+### Added
+
+- **`praxiflow adopt` brings an existing Supabase backend onto the Praxis architecture, in place.** It starts a Supabase of its own from a copy of the project, records what the Edge Functions answer and the whole database (every table, column, constraint, index, policy, grant, function, trigger, bucket, publication and extension), and compares both in every later stage. Migrations, access rules, `verify_jwt` and the functions' addresses stay exactly as they are; what looks unsafe is reported to you, never changed. A project in a folder of a larger repository works too: `--project backend`.
+- `praxis.architecture.json` has an optional field `adopted` for such a project: its last old migration and its old functions. `doctor --architecture` reports what it says about those as notes, one for all old migrations without a header, and holds later migrations and functions to the rules.
+
+### Changed
+
+- `praxiflow verify`, `adopt` and the generators start a local Supabase once more when a container was not healthy in time; `verify` and `adopt` then say that the computer may be busy.
+- `doctor` no longer asks for a script of `package.json` that only runs files listed under `exclude`, and no longer reads a file in `supabase/migrations` that the Supabase CLI skips.
+- The list of code to read that `adopt` gives names conditions that were turned round and one lost `trim()` among several, follows code into a new helper that has the name of an old function, and shows the names of environment variables in full.
+
 ### Fixed
 
 - **Security: a stored `Idempotency-Key` answer could go to someone who was not signed in.** On Gin projects with sign-in, and on any server backend whose own sign-in only its routes check, every key belonged to "anonymous": a caller who sent another person's key with the same request got that person's stored answer. A key now belongs to the signed-in user or, where Praxis does not know one, to the exact `Authorization` and `Cookie` headers. New Express and Django projects with Praxis's own sign-in were not affected. `praxiflow upgrade` updates `internal/http/idempotency.go`, `src/http/middleware/idempotency.ts` and `core/http/middleware.py` in an existing project when you have not edited them.
 - `praxiflow adopt` on Express tells your agent to leave Praxis's idempotency middleware out, unless you want it.
+- `praxiflow verify` on Supabase uses free ports also when `supabase/config.toml` leaves them out, gives every CLI command the values that file reads with `env(...)`, gives an Auth hook the port of its own copy and a secret in the right form, and names files correctly when the temporary folder is a link.
 
 ## 2.7.0 — 2026-12-30
 

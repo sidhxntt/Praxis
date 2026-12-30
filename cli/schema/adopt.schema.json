@@ -489,6 +489,138 @@
                   }
                 }
               }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "stack",
+                "name",
+                "folder",
+                "packageManager",
+                "versions",
+                "functions",
+                "migrations",
+                "tests",
+                "environment",
+                "deployment",
+                "codeSearches"
+              ],
+              "properties": {
+                "stack": {
+                  "const": "supabase"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "folder": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "packageManager": {
+                  "type": "string"
+                },
+                "versions": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "postgres",
+                    "supabaseJs",
+                    "cli"
+                  ],
+                  "properties": {
+                    "postgres": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "supabaseJs": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "cli": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "functions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "name",
+                      "verifyJwt",
+                      "entry"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "verifyJwt": {
+                        "type": "boolean"
+                      },
+                      "entry": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "migrations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "tests": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "functions",
+                    "database"
+                  ],
+                  "properties": {
+                    "functions": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "database": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "environment": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "deployment": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "codeSearches": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
             }
           ]
         },

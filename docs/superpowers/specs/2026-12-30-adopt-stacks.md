@@ -16,7 +16,7 @@ The registry then names the stack in the help, the MCP tool, `doctor`, the refus
 ```bash
 npm run build:cli
 node cli/dist/index.js schema --output adopt > cli/schema/adopt.schema.json
-cd cli && npx vitest run -u tests/cli/commandOutput.test.ts
+cd cli && npx vitest run tests/cli/commandOutput.test.ts --update
 ```
 
 ## Who has what
@@ -81,6 +81,20 @@ Each was read against the interface; none is built. "Decided" is settled. "Awkwa
 - **Decided:** Praxis's own foundation migration is not added: it creates a `private` schema and revokes rights on it, which could break a project that uses that name. The database after the adoption is exactly the database before it. The capabilities that need that migration say so when they are added later.
 - **Decided:** a function's folder name is its public URL. It never changes, hyphens included; what Praxis derives from it (feature names, records) adapts.
 - **Awkward:** there may be no `package.json`: Praxis's is then a file of stage 3. The project may have its own `deno.json` at the root and one per function, its own CI and a Makefile.
+- **Built** (2026-12-30), where it differs from the above or adds to it:
+  - The field is `adopted: { lastMigration, functions: { <name>: { verifyJwt } } }`, in the state from the start and in the record from stage 4.
+  - An adoption adds no migration at all, so any new one is a finding (`adopt/migration-added`), and `config.toml` is compared setting by setting (`adopt/verify-jwt-changed`, `adopt/config-changed`, `adopt/function-gone`, `adopt/function-added`). What came from the main branch meanwhile is accepted by name, with `"route": "database"`.
+  - The stack is a second copy, whose files name neither the live project nor a stack that is running: old migrations hold webhooks and jobs that would call it. It is removed before `then` is called, because `verify` starts one of its own.
+  - Stage 1 records the version of the CLI. Later stages run the same one, from npm when need be: another version brings other versions of Auth, Storage and the Data API.
+  - Behaviour tests send what they test to `BASE_URL`, and make users and data at `SUPABASE_URL`, which is not recorded. Without that, every sign-in would be a route of the project.
+  - Text that may hold a key (function bodies, triggers, views, jobs) is in the record as a hash.
+  - The comparison of the functions also says which of them reach the database with another key than before, because `_shared/clients.ts` is Praxis's own code and would not show.
+  - `ci.yml` is always on the exclude list: its last job deploys.
+- **After the first adoption of a real project** (2026-12-30):
+  - A migration, a function or a setting that comes from the main branch during the adoption is accepted by name (`migration <file>`, `function <name>`, `setting <key>`, all with `"route": "database"`) and becomes part of `adopted`. `adopt/adopted-changed` says what to write there, and stops any other change of it.
+  - Stage 3 also stops for what only showed later, or never: files Git ignores (`adopt/ignored-file`), a command or a script that names a function's file where it was (`adopt/old-path`), a `deno test` at the root that generated tests would break (`adopt/root-imports`), and a frozen lockfile without what they import (`adopt/generators`).
+  - Scripts that search the functions' code for `Deno.env` are in `detected.codeSearches`, and a step names them (G).
+  - The list of code to read leaves out names of variables that another file of the same function reads now, and follows imports when it says which key a function uses.
 
 ### Express with a frontend (`express-web`)
 

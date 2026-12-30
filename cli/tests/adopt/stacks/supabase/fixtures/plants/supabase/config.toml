@@ -1,0 +1,18 @@
+project_id = "plants"
+
+# Ports and the rest are the CLI's defaults.
+[auth]
+site_url = "http://127.0.0.1:3000"
+minimum_password_length = 8
+
+[functions.plant-report]
+verify_jwt = true
+import_map = "./functions/plant-report/deno.json"
+
+[functions.weather-hook]
+verify_jwt = false # the weather service has no account
+import_map = "./functions/weather-hook/deno.json"
+
+[functions.share-card]
+verify_jwt = false
+import_map = "./functions/share-card/deno.json"

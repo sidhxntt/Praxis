@@ -297,6 +297,32 @@ in frontend code, and a `types/database.ts` missing a table the migrations
 create; it warns on a migration without its header. Each finding names the
 rule, file, line and fix.
 
+### An adopted project
+
+A Supabase project that `praxiflow adopt` brought onto the architecture keeps
+its migrations, access rules and function addresses as they were. Its record
+has a field that says what was there on that day (`adopted` in
+[`praxis.architecture.json`](agent-foundation.md)), and the checks go by it:
+
+| What | In an adopted project |
+|---|---|
+| `supabase-migration-header`, `supabase-rls` | one note for all migrations up to the last old one that have no header, and one for each table they left open; an error or warning for later migrations, also when one takes row level security off an old table |
+| `supabase-verify-jwt` | a note for an old function that had `verify_jwt = false`; an error for a new function, and for an old one that is opened later |
+| feature names | an old function keeps its folder's name, hyphens included; new ones are snake_case |
+| `supabase db lint` | issues of an old database function are left out until a later migration writes it again |
+| functions served by `verify` | an old function must start; what it answers without its real variables is its own |
+| rate limiter and idempotency probes | run once the project has Praxis's foundation migration, which an adoption does not add |
+| `add function --auth public` | refused until then, with how to add that migration |
+| `add resource` | its migration also makes the schema `private` when there is none |
+
+The copies of `supabase/` that `adopt`, `verify` and the generators start name
+neither the live project nor another local stack: `<ref>.supabase.co` becomes a
+name no server has, and the project's own local address the gateway of the
+copy. An old migration that schedules a job or a webhook can therefore not call
+the live project from there. For every project, `api.port` and `db.port` get a
+free port also when `config.toml` leaves them out, and a start in which a
+container is not healthy in time, as on a busy computer, is tried once more.
+
 ### Capabilities
 
 | Capability | On Supabase |

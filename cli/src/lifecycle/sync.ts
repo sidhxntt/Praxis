@@ -180,7 +180,7 @@ export async function planSync(project: LoadedProject, options: { force?: boolea
   const { record, text: recordText } = await readArchitectureRecord(project.root);
   const backend = insideProject(project.root, record.root, "The record's root");
   insideProject(project.root, projectPath(record, record.moduleRules.root), "The record's moduleRules.root");
-  const discovered = await discoverFeatures(backend, record.moduleRules);
+  const discovered = await discoverFeatures(backend, record.moduleRules, record.adopted);
   const next = withFeatures(record, discovered.features);
   const prints = await readFingerprints(project.root, project.record);
   const recorded = prints.status === "valid" ? prints.fingerprints.files : undefined;

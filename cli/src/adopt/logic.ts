@@ -371,6 +371,13 @@ class Comparison {
         case "condition":
         case "calculation": {
           const found = pool.facts.filter((item) => this.sameAtoms(fact, item, false));
+          // The same names compared in another way: a change, before it is taken for another condition with other names.
+          const turned = found.length ? undefined : fresh.find((item) => !taken.has(item) && !this.explained.has(key(item)) && sameNames(fact, item));
+          if (turned) {
+            taken.add(turned);
+            differ(fact, turned);
+            break;
+          }
           if (!found.length) found.push(...fresh.filter((item) => !taken.has(item) && this.sameAtoms(fact, item, true, oldPool, pool)));
           for (const item of found) taken.add(item);
           for (const item of found) this.explained.add(key(item));
@@ -443,9 +450,12 @@ class Comparison {
     }
     if (rest.length > Math.max(1, facts.length / 4) || rest.length === facts.length) return;
     gone.push(...rest.map((fact): [Fact, undefined] => [fact, undefined]));
-    const split = new Pool([...this.now.reach.calls(next)].filter((item) => item !== next && (item.name === unit.name || !this.old.reach.has(item.name))));
+    // A new helper may have the name of an old function somewhere else.
+    const old = (item: CodeUnit) => this.before.some((other) => other.name === item.name && other.kind === item.kind && this.successor(other) === item);
+    const split = new Pool([...this.now.reach.calls(next)].filter((item) => item !== next && (item.name === unit.name || !this.old.reach.has(item.name) || !old(item))));
+    // One of several that change a value is one to read; of the rest, a split leaves out or adds some by itself.
     const tookOver = (fact: Fact) => split.has(fact) || (fact.atoms !== undefined && split.facts.some((item) => tests[2](fact, item)))
-      || (fact.kind === "call" && ((!fact.effect && !this.old.reach.has(fact.text)) || (this.old.reach.has(fact.text) && this.reaches(next, fact.text))));
+      || (fact.kind === "call" && ((!fact.effect && !this.old.reach.has(fact.text) && !CHANGES_A_VALUE.has(fact.text)) || (this.old.reach.has(fact.text) && this.reaches(next, fact.text))));
     for (const [fact, now] of gone) {
       if (!now && tookOver(fact)) continue;
       const [before, after] = now ? versions(fact, now) : [excerpt(display(fact)), null];
@@ -587,7 +597,17 @@ class Comparison {
   }
 }
 
+/** Methods that make another value of one: without it, " a@b.c" is another address. */
+const CHANGES_A_VALUE = new Set(["trim", "trimStart", "trimEnd", "toLowerCase", "toUpperCase", "normalize", "strip", "lower", "upper", "casefold", "TrimSpace", "ToLower", "ToUpper"]);
+
 /* ---------------------------------------------------------------- likeness */
+
+/** Two conditions or calculations of the same names, in the same order. */
+function sameNames(left: Fact, right: Fact): boolean {
+  const names = (fact: Fact) => (fact.atoms ?? []).flatMap((atom) => (atom.name ? [`${atom.name.of?.text ?? ""}.${atom.name.text}`] : []));
+  const mine = names(left);
+  return left.kind === right.kind && mine.length > 0 && mine.join(" ") === names(right).join(" ");
+}
 
 const words = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
 
@@ -628,8 +648,11 @@ function versions(before: Fact, now: Fact): [string, string] {
   return [left, right];
 }
 
+/** The name of an environment variable, such as SMS4YOU_SENDER_NUMBER: words, each with a few digits at most. */
+const VARIABLE = /^[A-Z]+\d?[A-Z]*\d{0,2}(?:_(?:[A-Z]+\d?[A-Z]*\d{0,2}|\d{1,3}))+$/;
+
 /** The report is committed and shown, so a text that may be a key or an address with a password is not repeated. */
-const withoutSecret = (text: string) => ((text.match(/\w{16,}/g) ?? []).some((word) => /\d/.test(word) && /[A-Za-z]/.test(word)) || /:\/\/[^\s/:]*:[^\s/@]*@/.test(text) ? `${text.slice(0, 4)}… (${text.length} characters)` : text);
+const withoutSecret = (text: string) => ((text.match(/\w{16,}/g) ?? []).some((word) => /\d/.test(word) && /[A-Za-z]/.test(word) && !(word.length < 64 && VARIABLE.test(word))) || /:\/\/[^\s/:]*:[^\s/@]*@/.test(text) ? `${text.slice(0, 4)}… (${text.length} characters)` : text);
 
 const LONGEST = 160;
 const cut = (text: string, from: number) => `${from > 0 ? "…" : ""}${text.slice(from, from + LONGEST)}${from + LONGEST < text.length ? "…" : ""}`;
