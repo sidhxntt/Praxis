@@ -1,6 +1,6 @@
 # Adopt: one part per stack
 
-Status: Interface built 2026-12-30, with Express behind it. The brief for the five stacks that follow: Supabase, Express with a frontend, Convex, Gin, Django. Extends [Adopt an existing project](2026-12-29-adopt-existing-project.md) and [Adopt a backend in a folder](2026-12-29-adopt-backend-in-a-folder.md). Paths are under `cli/src/adopt/` unless they start with `cli/` or `docs/`.
+Status: Built 2026-12-30 and released in 2.8.0. The interface, and the brief of the five stacks behind it beside Express: Supabase, Express with a frontend, Convex, Gin, Django. Extends [Adopt an existing project](2026-12-29-adopt-existing-project.md) and [Adopt a backend in a folder](2026-12-29-adopt-backend-in-a-folder.md). Paths are under `cli/src/adopt/` unless they start with `cli/` or `docs/`.
 
 The interface is `stack.ts`; its comments are the contract, and this file does not repeat them. `stacks/express/` is the example. `cli/tests/adopt/stacks.test.ts` adds a small stack for Go through the interface and takes it through the first stages.
 

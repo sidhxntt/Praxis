@@ -65,7 +65,7 @@ TypeScript in convex/, a schema, Convex 1.39 or later and committed generated
 code; a frontend beside it stays as it is; for Supabase, a supabase/ folder
 with a migration history that can be applied to an empty database, and nothing
 but the backend beside it. It exits 1 when something blocks the adoption or a
-check fails. Other stacks are not available yet.
+check fails. Other stacks are refused by name.
 
 Options:
   --check                 Report whether the repository can be adopted and what
@@ -667,7 +667,7 @@ TypeScript in convex/, a schema, Convex 1.39 or later and committed generated
 code; a frontend beside it stays as it is; for Supabase, a supabase/ folder
 with a migration history that can be applied to an empty database, and nothing
 but the backend beside it. It exits 1 when something blocks the adoption or a
-check fails. Other stacks are not available yet.
+check fails. Other stacks are refused by name.
 
 Options:
   --check                 Report whether the repository can be adopted and what
