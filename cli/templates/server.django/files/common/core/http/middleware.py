@@ -243,13 +243,17 @@ def fingerprint_request(request: HttpRequest) -> str:
 
 
 def idempotency_scope(request: HttpRequest) -> str:
-    """Whose key it is: the signed-in user, the bearer credential, or "anonymous"."""
+    """Whose key it is: the signed-in user, the credentials, or "anonymous".
+
+    A sign-in that only the views check, such as a token in a cookie, leaves no user here.
+    The credentials keep its answers from a request without them.
+    """
     user = getattr(request, "user", None)
     if user is not None and getattr(user, "is_authenticated", False):
         return f"user:{user.pk}"
-    authorization = request.headers.get("Authorization")
-    if authorization:
-        return f"credential:{hashlib.sha256(authorization.encode()).hexdigest()[:32]}"
+    credentials = [request.headers.get("Authorization", ""), request.headers.get("Cookie", "")]
+    if any(credentials):
+        return f"credential:{hashlib.sha256(chr(10).join(credentials).encode()).hexdigest()[:32]}"
     return "anonymous"
 
 

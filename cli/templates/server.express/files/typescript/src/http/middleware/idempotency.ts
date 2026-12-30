@@ -25,16 +25,21 @@ export interface IdempotencyOptions {
  * Keys belong to the caller. The authenticate step (AppDependencies.authenticate,
  * run just before this middleware) records the principal of valid credentials
  * on response.locals.principal, so two signed-in callers who pick the same key
- * never see each other's responses. A request without credentials shares the
- * "anonymous" scope, which only routes that need no sign-in can answer with
- * anything but a 401. A request whose credentials were refused
+ * never see each other's responses. Where nothing records one, such as a
+ * sign-in of your own that only the routes check, the keys belong to the
+ * credentials themselves. A request without credentials shares the "anonymous"
+ * scope, which only routes that need no sign-in can answer with anything but a
+ * 401. A request whose credentials were refused
  * (response.locals.authenticationFailed) is not recorded: its route answers
  * 401, and that answer must not be replayed to anyone.
  */
-export function principalScope(_request: Request, response: Response): string | undefined {
+export function principalScope(request: Request, response: Response): string | undefined {
   if (response.locals.authenticationFailed === true) return undefined;
   const id = (response.locals.principal as { id?: unknown } | undefined)?.id;
-  return typeof id === "string" && id.length > 0 ? `principal:${id}` : "anonymous";
+  if (typeof id === "string" && id.length > 0) return `principal:${id}`;
+  const credentials = [request.get("Authorization") ?? "", request.get("Cookie") ?? ""];
+  if (credentials.every((value) => value === "")) return "anonymous";
+  return `credential:${createHash("sha256").update(credentials.join("\n")).digest("hex").slice(0, 32)}`;
 }
 
 /**

@@ -179,9 +179,33 @@ describe("Idempotency-Key scope", () => {
     });
   });
 
-  it("scopes by principal id, and to anonymous without credentials", () => {
+  it("never replays an answer to a caller without the credentials it was given to", async () => {
+    // A sign-in of the project's own: only the route checks it, and nothing records a principal before.
+    const create = route("POST", "/api/v1/_test/orders", (request, response) => {
+      if (request.get("Cookie") !== "session=ada") return void response.status(401).json({ error: "sign in" });
+      response.status(201).json({ owner: "ada" });
+    });
+    const { app } = buildApp({ idempotency: createMemoryIdempotencyStore(), middleware: [create] });
+    await withServer(app, async (url) => {
+      const key = randomUUID();
+      const ask = (headers: Record<string, string>) =>
+        fetch(`${url}/api/v1/_test/orders`, { method: "POST", headers: { "Idempotency-Key": key, ...headers } });
+      expect((await ask({ Cookie: "session=ada" })).status).toBe(201);
+      expect((await ask({ Cookie: "session=ada" })).headers.get("idempotent-replayed")).toBe("true");
+      expect((await ask({})).status).toBe(401);
+      expect((await ask({ Cookie: "session=grace" })).status).toBe(401);
+    });
+  });
+
+  it("scopes by principal id, then by the credentials, and to anonymous without any", () => {
     const response = (locals: Record<string, unknown>) => ({ locals }) as unknown as Response;
-    const request = {} as Request;
+    const from = (headers: Record<string, string>) => ({ get: (name: string) => headers[name] }) as unknown as Request;
+    const request = from({});
+    expect(principalScope(from({ Cookie: "session=ada" }), response({ principal: { id: "u1" } }))).toBe("principal:u1");
+    expect(principalScope(from({ Cookie: "session=ada" }), response({}))).toMatch(/^credential:[0-9a-f]{32}$/);
+    expect(principalScope(from({ Authorization: "Bearer a" }), response({}))).not.toBe(
+      principalScope(from({ Cookie: "Bearer a" }), response({})),
+    );
     expect(principalScope(request, response({ principal: { id: "u1" } }))).toBe("principal:u1");
     expect(principalScope(request, response({}))).toBe("anonymous");
     expect(principalScope(request, response({ authenticationFailed: true }))).toBeUndefined();

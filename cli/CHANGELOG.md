@@ -17,6 +17,8 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 
 ### Fixed
 
+- **Security: a stored `Idempotency-Key` answer could go to someone who was not signed in.** On Gin projects with sign-in, and on any server backend whose own sign-in only its routes check, every key belonged to "anonymous": a caller who sent another person's key with the same request got that person's stored answer. A key now belongs to the signed-in user or, where Praxis does not know one, to the exact `Authorization` and `Cookie` headers. New Express and Django projects with Praxis's own sign-in were not affected. `praxiflow upgrade` updates `internal/http/idempotency.go`, `src/http/middleware/idempotency.ts` and `core/http/middleware.py` in an existing project when you have not edited them.
+- `praxiflow adopt` on Express tells your agent to leave Praxis's idempotency middleware out, unless you want it.
 - `praxiflow verify` on Supabase uses free ports also when `supabase/config.toml` leaves them out, gives every CLI command the values that file reads with `env(...)`, gives an Auth hook the port of its own copy and a secret in the right form, and names files correctly when the temporary folder is a link.
 
 ## 2.7.0 — 2026-12-30
