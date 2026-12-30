@@ -403,7 +403,14 @@ class Comparison {
           const fields = same.filter((item) => !item.table || !fact.table || item.table === fact.table);
           if (fields.some((item) => !item.value || !fact.value || item.value === fact.value)) break;
           // data: input hides its fields; then the name must be in some object.
-          if (fields.length === 0 && part && !pool.shows(part) && pool.keys.has(name)) break;
+          if (fields.length === 0 && part && !pool.shows(part) && pool.keys.has(name)) {
+            // The object may be written out where it is passed on: { staff: true } that became { staff: false }.
+            const plain = fact.value ? pool.facts.filter((item) => item.kind === "field" && item.text === name && item.value) : [];
+            const changed = plain.find((item) => fresh.includes(item));
+            if (plain.some((item) => item.value === fact.value)) this.explained.add(`field ${name}`);
+            else if (changed) differ(fact, changed);
+            break;
+          }
           differ(fact, fields[0]);
           break;
         }

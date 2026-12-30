@@ -11,9 +11,12 @@ import { ResourceNames, snakeCase } from "../names";
 export interface DjangoRef {
   /** users -> the project's user model; otherwise a generated resource's app. */
   kind: "user" | "resource";
-  /** For a resource: its app label (the feature) and model class. */
+  /** For a resource: its app label, the feature's folder (mostly the same) and model class. */
   app?: string;
+  folder?: string;
   model?: string;
+  /** The rows of the target have a number as their key, not a UUID. */
+  counts?: boolean;
   /** The latest migration of the target app ("0001_initial"), for the dependency. */
   migration?: string;
   /** The Django field name (owner for ownerId) and its related_name on the target. */
@@ -164,7 +167,7 @@ function serializerField(field: DjangoField, mode: "output" | "create" | "update
     options.push("allow_null=True");
   }
   if (field.ref) {
-    const base = field.ref.kind === "user" ? "serializers.IntegerField(min_value=1{options})" : "serializers.UUIDField({options0})";
+    const base = field.ref.kind === "user" || field.ref.counts ? "serializers.IntegerField(min_value=1{options})" : "serializers.UUIDField({options0})";
     return fill(base, options);
   }
   return fill(SERIALIZER_FIELD[field.type], options);
@@ -509,7 +512,8 @@ export function renderApi(model: DjangoModel): string {
 }
 
 function sampleValue(field: DjangoField, variables: Record<string, string>): string {
-  if (field.ref) return variables[field.name];
+  // A row this test cannot make: it is skipped until someone fills it in.
+  if (field.ref) return variables[field.name] ?? "None";
   switch (field.type) {
     case "string":
       return '"fixture title"';
@@ -560,7 +564,8 @@ export function renderUnitTest(model: DjangoModel): string {
   ].join("\n");
 }
 
-export function renderIntegrationTest(model: DjangoModel): string {
+/** `ownUsers`: the project has a user model of its own, which may sign in with something else than a user name. */
+export function renderIntegrationTest(model: DjangoModel, ownUsers = false): string {
   const { names } = model;
   const url = `/api/v1/${names.segment}`;
   const variables: Record<string, string> = {};
@@ -578,7 +583,7 @@ export function renderIntegrationTest(model: DjangoModel): string {
       fixturesKnown = false;
       continue;
     }
-    refImports.add(`from modules.${ref.app}.models import ${ref.model}`);
+    refImports.add(`from modules.${ref.folder ?? ref.app}.models import ${ref.model}`);
     setup.push(`    ${variable} = str(${ref.model}.objects.create(${ref.fixture.map(([name, value]) => `${name}=${value}`).join(", ")}).pk)`);
     variables[field.name] = variable;
   }
@@ -601,7 +606,9 @@ export function renderIntegrationTest(model: DjangoModel): string {
     "",
     "@pytest.fixture",
     "def user() -> Any:",
-    '    return get_user_model().objects.create_user(username="resource-test@example.com", password="correct-horse-battery")',
+    ...(ownUsers
+      ? ["    users: Any = get_user_model()", '    return users.objects.create_user(**{users.USERNAME_FIELD: "resource-test@example.com"}, password="correct-horse-battery")']
+      : ['    return get_user_model().objects.create_user(username="resource-test@example.com", password="correct-horse-battery")']),
     "",
     "",
     "@pytest.fixture",

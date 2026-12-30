@@ -10,7 +10,8 @@ export { express } from "./express/entry";
 // Express with a frontend: ./express-web
 export { expressWeb } from "./express-web/entry";
 
-// Django: ./django
+// Django
+export { django } from "./django/entry";
 
 // Gin
 export { gin } from "./gin/entry";

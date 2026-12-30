@@ -14,6 +14,9 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
   - adopt never runs a build, test or install script that works on a deployment (`adopt/deployment-command`). For `convex deploy --cmd "..."` it takes the inner command.
 - **`praxiflow adopt` brings an existing Gin backend onto the Praxis architecture, in place**: Go 1.25 or newer, Gin 1.9 or newer and pgx 5.5 or newer on PostgreSQL, with goose or golang-migrate. The project keeps its Go module path, its migration tool and that tool's table. adopt compares the answers, the database schema, the HTTP server's timeouts, Gin's settings and the database pool with the old code, stops when a part of Praxis's baseline is turned on that the API did not have, and lists every condition, calculation, query and message that changed.
   - `praxis.architecture.json` has an optional `migrationTool` for such a project (`name`, `table` and `atStart`), and `praxiflow add` writes later migrations in that tool's format, numbered the way the project numbers them.
+- **`praxiflow adopt` brings an existing Django API onto the Praxis architecture, in place**: Django 6 with Django REST framework and psycopg 3 on PostgreSQL, installed with uv or PDM. Every app keeps its label, so its tables and its recorded migrations stay what they are. Besides every answer, adopt records the database's tables, the applied migrations, the URL patterns, who may ask for each and a hash of every setting, and compares them in every later stage.
+  - An adopted project keeps uv. `praxis.architecture.json` names it (`pythonTool`), and `verify`, the generators, `doctor` and the agent files use its commands.
+  - `praxis.architecture.json` can list `legacyModules`: files that stay at an old address because an applied migration or a host names them. `doctor --architecture` fails when one has code of its own (`legacy-module`), and `explain` says that it stays where it is.
 - `praxis.architecture.json` has an optional field `adopted` for a project that was adopted, in the form of its platform: on Supabase its last old migration and its old functions, on Convex the functions of each file with what they were made with. `doctor --architecture` and `verify` report what they say about those as notes, one for all old migrations without a header, and hold later migrations and functions to the rules.
 
 ### Changed
@@ -28,6 +31,9 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 - `verify` and the Convex generators keep the components in `convex/_generated/api.d.ts`, accept the generated code of Convex 1.39 to 1.43, and skip the files Convex skips. `verify` gives its local backend more time, so a busy machine does not fail correct code.
 - `praxiflow add` on Convex adds every import its tests use, and works in files with single quotes or without semicolons.
 - On an adopted Gin project, `praxiflow add resource` and `add endpoint` say that the new routes check no session.
+- `praxiflow add resource` on Django writes a test that works with the project's own user model, refers to an adopted app by its label and to rows with a number as their key, and chooses the model that is called like the feature.
+- `adopt` lists more of what a move may have lost: an attribute of a class such as `permission_classes`, a field that is set, a field of a new row, a key of an answer, what a list is sorted by, and a call that now comes from another module (`secrets.choice` and `random.choice`).
+- `doctor` takes a variable that a Django project's `.env.example` shows as a comment for listed.
 
 ### Fixed
 
@@ -40,6 +46,10 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 - On a Gin project whose module was renamed (`make module`), `praxiflow add` writes imports with the project's own module path.
 - On Gin, `praxiflow add endpoint` adds the imports its code needs when a module does not have them.
 - `praxiflow add` refuses a capability on an adopted Gin project that has a table or a migration of the same name.
+- Django projects stop their adapters cleanly when a WSGI process exits; `config/wsgi.py` logged an error for each one before.
+- `praxiflow add resource` on Django no longer writes `undefined` into the test of a resource with a required reference, and knows a UUID key that comes from a base class.
+- A folder in `modules/` that holds only Python's cache is no longer taken for a feature.
+- `adopt` records the 500 that gunicorn answers on Python 3.14 when Django's own error page fails. It was seen as a 502.
 
 ## 2.7.0 — 2026-12-30
 

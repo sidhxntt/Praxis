@@ -13,6 +13,13 @@ from core.platform.locks import LockTimeoutError, lock, try_lock
 pytestmark = [pytest.mark.integration, pytest.mark.django_db(transaction=True)]
 
 
+@pytest.fixture(autouse=True)
+def no_keys(transactional_db: None) -> None:
+    """The table is no model's, so pytest-django never empties it: --reuse-db would find the last run's keys."""
+    with connection.cursor() as cursor:
+        cursor.execute("DELETE FROM idempotency_keys")
+
+
 def test_database_answers_and_has_a_statement_timeout() -> None:
     check_database()
     with connection.cursor() as cursor:

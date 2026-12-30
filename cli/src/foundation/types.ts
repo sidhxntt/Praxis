@@ -3,6 +3,8 @@
  * and of the findings the architecture checks return.
  */
 
+import type { PythonTool } from "./pythonTool";
+
 export const SERVER_STACKS = ["express", "django", "gin"] as const;
 export type ServerStack = (typeof SERVER_STACKS)[number];
 
@@ -153,7 +155,7 @@ export const DEFAULT_API_PREFIX = "/api/v1";
 export interface ServerArchitectureRecord extends ArchitectureRecordBase {
   architecture: "server";
   stack: ServerStack;
-  // The next three describe what Praxis did not lay out. Adoption or a person
+  // The rest describes what Praxis did not lay out. Adoption or a person
   // writes them, never create: a generated project follows every default.
   /**
    * The path every feature route is under, as src/app.ts (or the stack's
@@ -165,6 +167,14 @@ export interface ServerArchitectureRecord extends ArchitectureRecordBase {
   runtime?: RuntimeInfo;
   /** Gin only. */
   migrationTool?: MigrationToolInfo;
+  /** Django: the tool that installs and runs the project, when it is not PDM. An adopted project keeps its own. */
+  pythonTool?: PythonTool;
+  /**
+   * Django: files outside every layer that only import from their new place,
+   * because something outside the code names the old one: a migration that was
+   * applied, a host's start command, DJANGO_SETTINGS_MODULE.
+   */
+  legacyModules?: string[];
 }
 
 /**
@@ -195,7 +205,7 @@ export interface AdoptedConvex {
 }
 
 /** What a record says that the configuration does not: how a project Praxis did not lay out is shaped, and what it was upgraded from. What it had before depends on the platform: adoptedOn in record.ts. */
-export type RecordedShape = Pick<ServerArchitectureRecord, "apiPrefix" | "runtime" | "migrationTool" | "folder" | "upgradedFrom">;
+export type RecordedShape = Pick<ServerArchitectureRecord, "apiPrefix" | "runtime" | "migrationTool" | "pythonTool" | "legacyModules" | "folder" | "upgradedFrom">;
 
 export interface SupabaseArchitectureRecord extends ArchitectureRecordBase {
   architecture: "serverless";

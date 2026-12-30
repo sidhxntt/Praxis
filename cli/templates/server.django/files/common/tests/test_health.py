@@ -1,9 +1,11 @@
 import signal
+from concurrent.futures import ThreadPoolExecutor
 from types import FrameType
 
+import pytest
 from django.test import Client
 
-from core.platform.lifecycle import not_ready_on_shutdown_signals, runtime
+from core.platform.lifecycle import not_ready_on_shutdown_signals, run_with_timeout, runtime
 
 
 def failing() -> None:
@@ -60,6 +62,16 @@ def test_ready_turns_unavailable_when_sigterm_arrives_before_the_server_drains(c
         assert client.get("/api/v1/health/live").status_code == 200
     finally:
         signal.signal(signal.SIGTERM, original)
+
+
+def test_adapters_stop_when_python_starts_no_more_threads(monkeypatch: pytest.MonkeyPatch) -> None:
+    def submit(*_: object) -> None:
+        raise RuntimeError("cannot schedule new futures after interpreter shutdown")
+
+    monkeypatch.setattr(ThreadPoolExecutor, "submit", submit)
+    stopped: list[bool] = []
+    run_with_timeout(lambda: stopped.append(True), 1, "stopping")
+    assert stopped == [True]
 
 
 def test_paths_are_strict(client: Client) -> None:

@@ -4,6 +4,7 @@ import { hasDesignKit } from "../agentDocs/designKit";
 import { ARCHITECTURE_RECORD_FILE, ArchitectureInputError, parseArchitectureRecord } from "../foundation/record";
 import { apiPrefixOf, withApiPrefix } from "../foundation/model";
 import { ArchitectureRecord } from "../foundation/types";
+import { onlyPythonCache } from "../generator/foundation";
 import { CONFIG_FILE, findProjectRoot, ProjectNotFoundError } from "../lifecycle/project";
 import { GeneratorError, GeneratorKind } from "./types";
 
@@ -111,8 +112,10 @@ export async function loadGeneratorProject(start: string, generator: GeneratorKi
   // Only folders that can be features: Python's __pycache__, dot folders and the
   // record's excluded folders (Convex's _generated and _shared) are not.
   const exclude = new Set(record.moduleRules.exclude);
-  project.features = (await folders(path.join(project.backendDir, ...project.modulesRoot.split("/"))))
-    .filter((name) => !exclude.has(name) && /^[a-z][a-z0-9_]*$/.test(name));
+  const modules = path.join(project.backendDir, ...project.modulesRoot.split("/"));
+  for (const name of await folders(modules)) {
+    if (!exclude.has(name) && /^[a-z][a-z0-9_]*$/.test(name) && !(await onlyPythonCache(path.join(modules, name)))) project.features.push(name);
+  }
   return project;
 }
 
