@@ -92,12 +92,20 @@ const LEFT_OUT = new Set(["node_modules", ".git", ".convex", "frontend", "covera
 /** The person's .env files too: the Convex CLI reads which deployment to push to from them. */
 const isLeftOut = (entry: string) => LEFT_OUT.has(entry) || (/^\.env(\.|$)/.test(entry) && entry !== ".env.example");
 
+/** Convex gives code a second or four to load and run, by the clock. A busy machine misses that with correct code, so a throwaway backend waits longer. */
+export const PATIENT_BACKEND: Readonly<Record<string, string>> = {
+  ISOLATE_ANALYZE_USER_TIMEOUT_SECONDS: "60",
+  DATABASE_UDF_USER_TIMEOUT_SECONDS: "30",
+  DATABASE_UDF_SYSTEM_TIMEOUT_SECONDS: "60",
+};
+
 /**
  * A local backend of its own, whatever deployment the shell names: a deploy
  * key there (CONVEX_DEPLOY_KEY) would send the push, the throwaway variables
  * and the probes to that deployment.
  */
 const LOCAL_ENVIRONMENT: Record<string, string | undefined> = {
+  ...PATIENT_BACKEND,
   CONVEX_AGENT_MODE: "anonymous",
   CONVEX_DEPLOY_KEY: undefined,
   CONVEX_DEPLOYMENT_TOKEN: undefined,
@@ -124,7 +132,7 @@ export function throwawayEnv(configSource: string): Record<string, string> {
     if (variable.type.includes("undefined")) continue;
     const literal = /^"([^"]*)"/.exec(variable.type);
     if (literal) values[variable.name] = literal[1];
-    else if (/_URL$/.test(variable.name)) values[variable.name] = "https://issuer.praxis-verify.invalid";
+    else if (/_URL$|ISSUER|_DOMAIN$/.test(variable.name)) values[variable.name] = "https://issuer.praxis-verify.invalid";
     else if (/APPLICATION_ID$/.test(variable.name)) values[variable.name] = "praxis-verify";
     else values[variable.name] = randomBytes(32).toString("hex");
   }

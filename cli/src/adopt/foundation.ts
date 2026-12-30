@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { PraxisConfig } from "../config/schema";
 import { ARCHITECTURE_RECORD_FILE } from "../foundation";
-import { AdoptedInfo, DEFAULT_API_PREFIX, RuntimeInfo } from "../foundation/types";
+import { AdoptedConvex, AdoptedSupabase, DEFAULT_API_PREFIX, RuntimeInfo } from "../foundation/types";
 import { composeFoundation } from "../lifecycle/project";
 import type { Tree, TreeFile } from "../lifecycle/tree";
 import type { FoundationPlan, LaterFile } from "./stack";
@@ -28,8 +28,8 @@ export interface ApiShape {
   runtime?: RuntimeInfo;
   /** The project's folder in its repository, when it is not the root. */
   folder?: string;
-  /** Supabase: what the project had on the day it was adopted. */
-  adopted?: AdoptedInfo;
+  /** Supabase and Convex: what the project had on the day it was adopted. */
+  adopted?: AdoptedSupabase | AdoptedConvex;
 }
 
 /**

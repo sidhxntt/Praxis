@@ -15,6 +15,7 @@ export { expressWeb } from "./express-web/entry";
 // Gin: ./gin
 
 // Convex: ./convex
+export { convex } from "./convex/entry";
 
 // Supabase, a backend on its own
 export { supabase } from "./supabase/entry";

@@ -7,7 +7,8 @@ import path from "node:path";
  *
  *   api.d.ts     one `import type` and one ApiFromModules entry per function
  *                module (every .ts/.js file under convex/ except _generated/,
- *                schema.ts and files whose name has more than one dot)
+ *                a component's own folder, files called schema and files whose
+ *                name has more than one dot)
  *   server.d.ts  the Env type, from the variables convex/convex.config.ts declares
  *
  * Convex's own codegen needs a deployment (a local backend at least), so
@@ -23,16 +24,19 @@ const SOURCE_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts",
 /** Function module paths (no extension, POSIX), sorted as Convex sorts them. */
 export function convexModulePaths(files: readonly string[]): string[] {
   const modules: string[] = [];
-  for (const file of files) {
-    const posix = file.split(path.sep).join("/");
-    if (posix.startsWith("_generated/")) continue;
+  const all = files.map((file) => file.split(path.sep).join("/"));
+  // A component has its own API.
+  const components = all.filter((file) => file.endsWith("/convex.config.ts")).map((file) => file.slice(0, -"convex.config.ts".length));
+  for (const posix of all) {
+    if (posix.startsWith("_generated/") || posix.includes(" ") || components.some((folder) => posix.startsWith(folder))) continue;
     const name = posix.split("/").pop() ?? "";
     const extension = SOURCE_EXTENSIONS.find((item) => name.endsWith(item));
     if (!extension) continue;
     // Convex skips files with more than one dot (tests, *.config.ts, *.d.ts).
     if ((name.match(/\./g) ?? []).length !== 1) continue;
     const modulePath = posix.slice(0, -extension.length);
-    if (modulePath === "schema") continue;
+    // At any depth: a schema may be put together from several.
+    if (/(^|\/)schema\.[jt]s$/.test(posix)) continue;
     if (posix.split("/").some((segment) => segment.startsWith("."))) continue;
     modules.push(modulePath);
   }
@@ -47,7 +51,11 @@ function key(modulePath: string): string {
   return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(modulePath) ? modulePath : JSON.stringify(modulePath);
 }
 
-export function renderConvexApi(modulePaths: readonly string[]): string {
+/** What api.d.ts says about the components of convex.config.ts. Convex reads them from their packages, so what it wrote is kept. */
+const COMPONENTS = /^export declare const components: \{[\s\S]*$/m;
+const NO_COMPONENTS = "export declare const components: {};\n";
+
+export function renderConvexApi(modulePaths: readonly string[], components: string = NO_COMPONENTS): string {
   const imports = modulePaths.map((item) => `import type * as ${identifier(item)} from "../${item}.js";`).join("\n");
   const entries = modulePaths.map((item) => `  ${key(item)}: typeof ${identifier(item)};`).join("\n");
   return `/* eslint-disable */
@@ -95,8 +103,7 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
-`;
+${components}`;
 }
 
 export class ConvexCodegenError extends Error {
@@ -195,11 +202,14 @@ const ENV_TYPE = /type Env = \{\n[\s\S]*?\n\};/;
 /** server.d.ts with its Env type rewritten for these variables. */
 export function renderConvexServerTypes(currentServerTypes: string, env: readonly DeclaredEnv[]): string {
   if (!ENV_TYPE.test(currentServerTypes)) {
+    // Convex before 1.44 writes no Env type while convex.config.ts declares no variable.
+    if (env.length === 0) return currentServerTypes;
     throw new ConvexCodegenError("convex/_generated/server.d.ts has no Env type; regenerate it with npx convex codegen.");
   }
+  // Nor does it list the two that every deployment has.
+  const platform = /^ {2}readonly CONVEX_CLOUD_URL: string;$/m.test(currentServerTypes);
   const lines = [
-    "  readonly CONVEX_CLOUD_URL: string;",
-    "  readonly CONVEX_SITE_URL: string;",
+    ...(platform ? ["  readonly CONVEX_CLOUD_URL: string;", "  readonly CONVEX_SITE_URL: string;"] : []),
     ...env.map((item) => `  readonly ${item.name}: ${item.type};`),
   ];
   return currentServerTypes.replace(ENV_TYPE, `type Env = {\n${lines.join("\n")}\n};`);
@@ -252,8 +262,9 @@ export async function expectedConvexGenerated(
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
   const server = await read("convex/_generated/server.d.ts");
+  const api = await read("convex/_generated/api.d.ts").catch(() => "");
   return {
-    "convex/_generated/api.d.ts": renderConvexApi(modules),
+    "convex/_generated/api.d.ts": renderConvexApi(modules, COMPONENTS.exec(api)?.[0]),
     "convex/_generated/server.d.ts": renderConvexServerTypes(server, declaredEnv(configSource)),
   };
 }

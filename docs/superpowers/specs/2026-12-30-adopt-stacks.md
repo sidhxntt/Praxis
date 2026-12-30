@@ -68,7 +68,7 @@ They hold for every stack. (C): a check stops the stage. (R): the report shows i
 
 ## The five stacks
 
-Each was read against the interface. "Decided" is settled. "Awkward" is what its builder decides first, with the reason in the pull request.
+Each was read against the interface before it was built; under **Built** is what differs. "Decided" is settled. "Awkward" is what its builder decides first, with the reason in the pull request.
 
 ### Supabase (`supabase`)
 
@@ -117,6 +117,15 @@ Built 2026-12-30, in `stacks/express-web/`. What it decided, with the reasons:
 - **`frozen`:** none; instead compare `convex/schema.ts` in `inspect`: every table, field and index is still there. **`compare`:** `readTypescript`, with `route` set to the function's path in `connect`.
 - **Decided:** the public path of a function never changes: clients outside the repository call it. The project's own function builders (`authedQuery`, made with `customQuery`) and its own sign-in stay; `detect` recognises functions made with them.
 - **Awkward:** a function's path is its file, so moving `convex/messages.ts` to `convex/messages/queries.ts` renames `messages:list` for every client. Either the old file stays and exports the moved functions under their old names, with a place in Praxis's layer rules, or the file keeps its place and only its body moves to the feature's inner layers. Choose the one that leaves each function public once. Confirm on the pinned version that the HTTP API takes that path, and which status a failing function gives. Subscriptions are not tested: that is (G).
+- **Built** (2026-12-30, `stacks/convex/`), and what differs from the above:
+  - **The file keeps its place and its body moves.** An export from the old file would make each function public twice, because Convex serves every file. Internal functions keep their paths too: a scheduled call that waits in a live database names its function by path. The record lists the old functions with their builders under `adopted`, which has a form of its own on each platform (`AdoptedOn` in `cli/src/foundation/types.ts`); their files are a layer of their own (`paths`), and `convex-auth-marker` and `convex-validators` are notes for them. ESLint has the same rules and more about how queries are written, so its own list of what was there (`eslint-suppressions.json`) holds the old findings; `inspect` refuses a rule about the layers in it (`adopt/suppressed`).
+  - **The backend is asked, not the code.** After the push, functions with their validators, HTTP routes, tables, indexes and jobs are read from the local backend and compared exactly in every later stage (`contract.ts`), so nothing in the schema is compared by text in `inspect`. Stage 1 compares the agent's lists with it. What a merge brings goes under `merged` in the state.
+  - **HTTP API:** `POST /api/run/<file>/<function>`, nested files with slashes. A function that throws answers 200 with `"status": "error"`, so `backend.ts` gives the tests 560 instead, and one address for functions and HTTP routes. A test names its caller in `x-test-identity`; the backend takes that for a signed-in user, since no login provider can be reached.
+  - **Convex 1.39 or later:** from then on a backend can declare its variables. Praxis's own variables are optional in an adopted project, and its example feature is left out (`foundation.ts`).
+  - **Every statement is looked for.** A move takes the body of a function as it is, so `statements.ts` compares the old and the new code statement by statement and adds to the list what `logic.ts` cannot see, because it knows no Convex: another index, table, field or bound in a query, a value that is wrapped or comes from another object (`args.userId` for `ctx.userId`), a rule in a Zod validator, two statements in another order. `FunctionReader.also` is where a stack adds this.
+  - **No command that works on a deployment is run** (`adopt/deployment-command`): a build that is `convex deploy --cmd "..."` could find a deployment in its arguments and the caller's sign-in. `detect` takes the inner command.
+  - **New functions sign callers in another way than the old ones** (`requireUser` trusts the token alone). The decision record and the last steps say so (G).
+  - The generated code is not written by the agent: `run` compares it with what Convex wrote on the local backend and says where the right one is (`adopt/generated-code`).
 
 ### Gin (`gin`)
 

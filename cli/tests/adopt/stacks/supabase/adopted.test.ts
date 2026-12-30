@@ -22,7 +22,7 @@ import { loadVerifyProject } from "../../../../src/verify/project";
 import { fromWorkdir, hasFoundation, newLintFindings, prepareWorkdir, removeWorkdir, supabaseCommand } from "../../../../src/verify/supabase";
 import { configTomlEnv } from "../../../../src/verify/supabaseProbes";
 import type { VerifyContext } from "../../../../src/verify/types";
-import { cleanupScratch, commit, git, read, scratch, write } from "../../helpers";
+import { cleanupScratch, commit, fromOlderPraxis, git, read, scratch, write } from "../../helpers";
 import { adoptedByHand } from "./handAdopted";
 
 /*
@@ -72,6 +72,24 @@ describe("the plants project, adopted by hand", () => {
     expect(() => parseArchitectureRecord({ ...record, features: ["with-hyphen"] })).toThrow(/with-hyphen/);
     expect(() => parseArchitectureRecord({ ...record, adopted: undefined })).toThrow(/plant-report/);
     expect(JSON.stringify(architectureRecordJsonSchema())).toContain('"lastMigration"');
+  }, 60_000);
+
+  it("keeps it when a newer Praxis upgrades the project", async () => {
+    const copy = await copyOf();
+    const { adopted, features } = JSON.parse(await read(copy, "praxis.architecture.json"));
+    const current = await fromOlderPraxis(copy, "supabase/functions/_shared/clients.ts");
+    commit(copy, "older");
+    expect((await runUpgrade({ cwd: copy })).applied.map((item) => item.path)).toContain("supabase/functions/_shared/clients.ts");
+    expect(await read(copy, "supabase/functions/_shared/clients.ts")).toBe(current);
+    expect(JSON.parse(await read(copy, "praxis.architecture.json"))).toMatchObject({ adopted, features });
+    expect((await runArchitectureCheck(copy)).findings.filter((finding) => finding.severity !== "info")).toEqual([]);
+  }, 60_000);
+
+  it("does not take the form of a Convex project, and says so", async () => {
+    const record = JSON.parse(await read(root, "praxis.architecture.json"));
+    const copy = await copyOf({ "praxis.architecture.json": JSON.stringify({ ...record, features: [], adopted: { functions: { "convex/tools.ts": { add: "mutation" } } } }) });
+    expect(loadVerifyProject(copy).record?.adopted).toBeUndefined();
+    await expect(runSync({ cwd: copy })).rejects.toThrow(/this is what a Convex project has/);
   }, 60_000);
 
   it("says in the decision record what stayed, what looks unsafe and what was compared", async () => {

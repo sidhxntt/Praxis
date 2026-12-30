@@ -93,8 +93,8 @@ const foundNotChosen = (record: string): string => record
   .replace(/Chosen at generation \(/g, "What the project had when it was adopted (")
   .replace(/^\| No authentication \|.*$/m, "| No Praxis module for signing in | A sign-in the project has is its own code, which Praxis does not know |");
 
-/** praxiflow verify on the copy. Everything it says must be dealt with, notes included: an adoption ends without exceptions. */
-export async function verifyCopy(copy: string, fast: boolean, progress: (text: string) => void): Promise<Finding[]> {
+/** praxiflow verify on the copy. Everything it says must be dealt with, notes included: an adoption ends without exceptions. `unconfigured`: see AdoptStack. */
+export async function verifyCopy(copy: string, fast: boolean, progress: (text: string) => void, unconfigured: readonly string[] = []): Promise<Finding[]> {
   const { report } = await runVerify({
     project: loadVerifyProject(copy),
     fast,
@@ -103,7 +103,7 @@ export async function verifyCopy(copy: string, fast: boolean, progress: (text: s
     env: { ...process.env, CI: undefined, PRAXIS_VERIFY_DATABASE_URL: undefined },
     listener: { stepFinished: (step, result) => progress(`  verify: ${step.title}${result.ok ? "" : ": failed"}`) },
   });
-  return report.steps.flatMap((step) => step.findings);
+  return report.steps.flatMap((step) => step.findings.filter((item) => !(item.rule === "verify/not-configured" && unconfigured.includes(step.id))));
 }
 
 /** The format check looks at files Praxis wrote in the copy when the project's own ignore file lets it. */

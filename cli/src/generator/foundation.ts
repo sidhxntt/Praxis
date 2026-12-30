@@ -21,8 +21,9 @@ import {
   serializeArchitectureRecord,
   stackDescriptor,
 } from "../foundation";
-import { apiShapeOf, canonicalArchitectureRecord, FEATURE_NAME } from "../foundation/record";
-import { AdoptedInfo, backendKind, RecordedShape } from "../foundation/types";
+import { withAdoptedFunctions } from "../foundation/adopted";
+import { adoptedOn, apiShapeOf, canonicalArchitectureRecord, FEATURE_NAME } from "../foundation/record";
+import { AdoptedOn, AdoptedSupabase, backendKind, RecordedShape } from "../foundation/types";
 import { createPathMatcher } from "../lifecycle/tree";
 
 /**
@@ -80,13 +81,16 @@ export function composesFoundation(modules: readonly string[]): boolean {
 export async function writeFoundation(staging: string, config: PraxisConfig, options: FoundationOptions): Promise<ArchitectureRecord> {
   const v4 = asConfigV4(config);
   // What an existing project serves where, and what it was upgraded from, is its own: kept, as its features are.
-  const { upgradedFrom = options.upgradedFrom, adopted, ...shape } = options.projectRoot ? await recordedApiShape(options.projectRoot) : {} as RecordedShape;
-  const features = [...(options.features ?? []), ...(options.projectRoot ? await projectFeatures(options.projectRoot, v4, adopted) : [])];
-  const composed = await foundationRecord(staging, v4, options.praxisVersion, features, adopted);
+  const { upgradedFrom = options.upgradedFrom, ...shape } = options.projectRoot ? await recordedApiShape(options.projectRoot) : {} as RecordedShape;
+  const adopted = options.projectRoot ? await recordedAdoption(options.projectRoot, v4) : {};
+  const features = [...(options.features ?? []), ...(options.projectRoot ? await projectFeatures(options.projectRoot, v4, adopted.supabase) : [])];
+  const composed = await foundationRecord(staging, v4, options.praxisVersion, features, adopted.supabase);
   const record = canonicalArchitectureRecord({
-    ...composed,
+    ...(composed.architecture === "serverless" && composed.platform === "convex" && adopted.convex
+      ? await withAdoptedFunctions(composed, adopted.convex, features, (folder) => hasFile(options.projectRoot!, folder, composed.moduleRules.publicEntry))
+      : composed),
     ...(composed.architecture === "server" ? shape : shape.folder ? { folder: shape.folder } : {}),
-    ...(adopted && backendKind(composed) === "supabase" ? { adopted } : {}),
+    ...(adopted.supabase ? { adopted: adopted.supabase } : {}),
     // Supabase has no check that reads it.
     ...(upgradedFrom && backendKind(composed) !== "supabase" ? { upgradedFrom } : {}),
   } as ArchitectureRecord);
@@ -120,6 +124,9 @@ export async function writeFoundation(staging: string, config: PraxisConfig, opt
   return record;
 }
 
+const hasFile = (...parts: Array<string | null>): Promise<boolean> =>
+  readFile(path.join(...parts.map((part) => part ?? ""))).then(() => true, () => false);
+
 /**
  * The architecture record of the project in `staging`. Express keeps its
  * backend in backend/ beside a frontend; Convex and Supabase keep their
@@ -131,7 +138,7 @@ async function foundationRecord(
   v4: PraxisConfigV4,
   praxisVersion: string,
   recorded: readonly string[],
-  adopted?: AdoptedInfo,
+  adopted?: AdoptedSupabase,
 ): Promise<ArchitectureRecord> {
   const backend = v4.backend;
   const packageManager = v4.packageManager ?? "npm";
@@ -185,7 +192,7 @@ async function serverlessFeatures(staging: string, platform: ServerlessBackend["
  * project's backend folder (backend/ for a full-stack Express project, the
  * root otherwise); none for a stack without a foundation record.
  */
-async function projectFeatures(projectRoot: string, v4: PraxisConfigV4, adopted?: AdoptedInfo): Promise<string[]> {
+async function projectFeatures(projectRoot: string, v4: PraxisConfigV4, adopted?: AdoptedSupabase): Promise<string[]> {
   const backend = v4.backend;
   if (backend?.architecture === "server") {
     const root = v4.shape === "fullstack" ? "backend" : "";
@@ -229,7 +236,7 @@ export interface DiscoveredFeatures {
 export async function discoverFeatures(
   backendDirectory: string,
   rules: { root: string; exclude: readonly string[] },
-  adopted?: AdoptedInfo,
+  adopted?: AdoptedSupabase,
 ): Promise<DiscoveredFeatures> {
   let entries;
   try {
@@ -301,14 +308,25 @@ export async function recordedFeatures(projectRoot: string): Promise<string[] | 
   }
   const features = (record as { features?: unknown } | null)?.features;
   if (!Array.isArray(features)) return undefined;
-  const { adopted } = apiShapeOf(record);
+  const adopted = adoptedOn("supabase", record);
   return features.filter((feature): feature is string => typeof feature === "string" && (FEATURE_NAME.test(feature) || (adopted !== undefined && feature in adopted.functions)));
 }
 
-/** The apiPrefix, runtime, folder, adopted and upgradedFrom of a project's praxis.architecture.json, when it has them. */
+/** The apiPrefix, runtime, folder and upgradedFrom of a project's praxis.architecture.json, when it has them. */
 export async function recordedApiShape(projectRoot: string): Promise<RecordedShape> {
   try {
     return apiShapeOf(JSON.parse(await readFile(path.join(projectRoot, ARCHITECTURE_RECORD_FILE), "utf8")));
+  } catch {
+    return {};
+  }
+}
+
+/** What the project had when it was adopted, under the platform its configuration names. */
+async function recordedAdoption(projectRoot: string, { backend }: PraxisConfigV4): Promise<Partial<AdoptedOn>> {
+  if (backend?.architecture !== "serverless") return {};
+  try {
+    const record: unknown = JSON.parse(await readFile(path.join(projectRoot, ARCHITECTURE_RECORD_FILE), "utf8"));
+    return backend.platform === "supabase" ? { supabase: adoptedOn("supabase", record) } : { convex: adoptedOn("convex", record) };
   } catch {
     return {};
   }
