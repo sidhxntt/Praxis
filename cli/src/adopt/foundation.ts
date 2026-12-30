@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { PraxisConfig } from "../config/schema";
 import { ARCHITECTURE_RECORD_FILE } from "../foundation";
-import { DEFAULT_API_PREFIX, RuntimeInfo } from "../foundation/types";
+import { AdoptedInfo, DEFAULT_API_PREFIX, RuntimeInfo } from "../foundation/types";
 import { composeFoundation } from "../lifecycle/project";
 import type { Tree, TreeFile } from "../lifecycle/tree";
 import type { FoundationPlan, LaterFile } from "./stack";
@@ -28,6 +28,8 @@ export interface ApiShape {
   runtime?: RuntimeInfo;
   /** The project's folder in its repository, when it is not the root. */
   folder?: string;
+  /** Supabase: what the project had on the day it was adopted. */
+  adopted?: AdoptedInfo;
 }
 
 /**
@@ -40,7 +42,7 @@ export async function composeServed(config: PraxisConfig, shape: ApiShape, root?
   try {
     const record = path.join(scratch, ARCHITECTURE_RECORD_FILE);
     if (!existsSync(record)) {
-      await writeFile(record, JSON.stringify({ ...(shape.apiPrefix === undefined || shape.apiPrefix === DEFAULT_API_PREFIX ? {} : { apiPrefix: shape.apiPrefix }), ...(shape.runtime ? { runtime: shape.runtime } : {}), ...(shape.folder ? { folder: shape.folder } : {}) }));
+      await writeFile(record, JSON.stringify({ ...(shape.apiPrefix === undefined || shape.apiPrefix === DEFAULT_API_PREFIX ? {} : { apiPrefix: shape.apiPrefix }), ...(shape.runtime ? { runtime: shape.runtime } : {}), ...(shape.folder ? { folder: shape.folder } : {}), ...(shape.adopted ? { adopted: shape.adopted } : {}) }));
     }
     const foundation = await composeFoundation(config, { templatesRoot, projectRoot: scratch });
     await foundation.dispose();

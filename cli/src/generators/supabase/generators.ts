@@ -133,7 +133,7 @@ async function finishWithTypes(
   if (missing) throw failed(missing);
   let types: string;
   try {
-    types = await tools.generateTypes(project.root, project.name ?? path.basename(project.root));
+    types = await tools.generateTypes(project.root, project.name ?? path.basename(project.root), project.record.adopted !== undefined);
   } catch (error) {
     throw failed(error instanceof Error ? error.message : String(error));
   }
@@ -152,6 +152,9 @@ async function finishWithTypes(
 // ---------------------------------------------------------------------------
 // add resource
 // ---------------------------------------------------------------------------
+
+/** How a generated migration starts private.set_updated_at: this one may be written again. */
+const TOUCH = "every generated table; replacing it is harmless.\ncreate or replace function private.set_updated_at()";
 
 export async function generateSupabaseResource(name: string, options: SupabaseGeneratorOptions & { fields?: string } = {}): Promise<GeneratorResult> {
   const project = await loadSupabaseProject(options.cwd ?? process.cwd(), "resource");
@@ -185,7 +188,10 @@ export async function generateSupabaseResource(name: string, options: SupabaseGe
   const migration = migrationFile(project, migrationName, now);
   const test = testFile(project, table);
   const audit = project.record.capabilities.includes("compliance-audit");
-  await changes.create(`${project.migrations}/${migration}`, renderResourceMigration(names, columns, migration.replace(/\.sql$/, ""), { identity: project.authProvider, audit }));
+  const sql = [...(await migrationMap(project, changes)).values()].join("\n");
+  // Another function of that name would be replaced, and the tables that use it with it.
+  const own = project.record.adopted !== undefined && /\bcreate\s+(?:or\s+replace\s+)?function\s+private\.set_updated_at\b/i.test(sql.split(TOUCH).join(""));
+  await changes.create(`${project.migrations}/${migration}`, renderResourceMigration(names, columns, migration.replace(/\.sql$/, ""), { identity: project.authProvider, audit, createPrivate: project.record.adopted !== undefined && !/\bcreate\s+schema\s+(?:if\s+not\s+exists\s+)?"?private\b/i.test(sql), ...(own ? { touch: "private.praxis_set_updated_at" } : {}) }));
   await changes.create(`${project.tests}/${test}`, renderResourceTest(names, columns, test, project.authProvider));
   const commands = project.record.commands;
   return finishWithTypes("resource", project, changes, options, {
@@ -214,6 +220,11 @@ export function checkAuthMode(value: string | undefined): AuthMode {
   return value as AuthMode;
 }
 
+/** Whether the migrations create the table the rate limits are in. */
+async function hasPolicyTable(project: SupabaseProject): Promise<boolean> {
+  return [...(await migrationMap(project, new ChangeSet(project.root))).values()].some((sql) => /\bcreate\s+table\s+(?:if\s+not\s+exists\s+)?private\.operational_policy\b/i.test(sql));
+}
+
 /** The newest $policy$ block's JSON, from the migrations (the database's copy of operational_policy.json). */
 function policyJson(text: string): string {
   return `${JSON.stringify(JSON.parse(text), null, 2)}\n`;
@@ -231,6 +242,13 @@ export async function generateSupabaseFunction(name: string, options: SupabaseGe
   }
   if (project.functionNames.includes(fn)) {
     throw alreadyExists(`${project.functions}/${fn}`, "A function is generated once; edit its handler.ts.");
+  }
+  if (mode === "public" && project.record.adopted && !(await hasPolicyTable(project))) {
+    throw new GeneratorError(
+      "not_available",
+      "A public function is rate-limited in the database, with the tables and functions of Praxis's foundation migration. This project was adopted and does not have them. " +
+        "praxiflow --config praxis.config.json --out <new folder> writes that migration (supabase/migrations/*_foundation.sql), with rate_limit.ts and idempotency.ts of supabase/functions/_shared: add them as a change of its own, the migration dated after your last one, and take the three out of \"exclude\" in praxis.config.json. It creates a schema named private and takes away every right on it, so read it first if the project uses that name. Nothing was written.",
+    );
   }
   const names = functionNames(fn, mode);
   const changes = new ChangeSet(project.root);
@@ -368,7 +386,8 @@ export async function generateSupabaseJob(name: string, options: SupabaseGenerat
   const schedule = checkSchedule(options.schedule);
   let target: JobTarget = { kind: "rpc", name: `job_${job}` };
   if (options.function !== undefined) {
-    const fn = checkFeatureName(options.function, "function");
+    // One of an adopted project may have a hyphen in its name.
+    const fn = project.functionNames.includes(options.function) ? options.function : checkFeatureName(options.function, "function");
     if (!project.functionNames.includes(fn)) {
       throw new GeneratorError("usage", `There is no function ${fn} in ${project.functions}${project.functionNames.length ? ` (functions: ${project.functionNames.join(", ")})` : ""}. Create it first: praxiflow add function ${fn} --auth operator`);
     }

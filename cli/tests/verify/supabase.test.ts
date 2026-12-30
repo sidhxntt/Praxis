@@ -280,6 +280,30 @@ describe("praxiflow verify on Supabase", () => {
     expect(runner.calls.at(-1)?.display).toBe("supabase stop --no-backup");
   });
 
+  it("starts the stack once more when a container was not healthy in time, and says that the computer may be busy", async () => {
+    const slow = { code: 1, output: "supabase_storage_notes container is not ready: unhealthy\n" };
+    const others = { "supabase status": { output: STATUS }, "supabase gen types": { output: "export type Json = string\n" } };
+    const starts = (runner: ReturnType<typeof fakeRunner>) => runner.calls.map((call) => call.display).filter((display) => /^supabase (?:start|stop)/.test(display)).map((display) => display.split(" ")[1]);
+    const always = fakeRunner({ "supabase start": slow, ...others });
+    const failed = await verify(supabaseProject(), { fast: true, runner: always });
+    const [finding] = failed.report.steps.find((step) => step.id === "tests.stack" || step.findings.some((item) => item.rule === "supabase/start-failed"))!.findings;
+    expect(finding).toMatchObject({ rule: "supabase/start-failed", fix: expect.stringContaining("the computer is busy") });
+    expect(starts(always).slice(0, 3)).toEqual(["start", "stop", "start"]);
+    const once = { ...slow };
+    const runner = fakeRunner({ "supabase start": once, ...others });
+    const passing = Object.assign(async (...args: Parameters<typeof runner>) => {
+      const result = await runner(...args);
+      if (args[0].display.startsWith("supabase start")) Object.assign(once, { code: 0, output: "" });
+      return result;
+    }, { calls: runner.calls }) as typeof runner;
+    expect((await verify(supabaseProject(), { fast: true, runner: passing })).report.steps.every((step) => step.ok)).toBe(true);
+    expect(starts(runner)).toEqual(["start", "stop", "start", "stop"]);
+    // A migration that does not apply is no reason to try again.
+    const wrong = fakeRunner({ "supabase start": { code: 1, output: "ERROR: relation \"x\" does not exist (SQLSTATE 42P01)\n" }, ...others });
+    await verify(supabaseProject(), { fast: true, runner: wrong });
+    expect(starts(wrong)).toEqual(["start", "stop"]);
+  });
+
   it("stops the stack when a test fails, and names the stale types file", async () => {
     const runner = fakeRunner({ "supabase status": { output: STATUS }, "supabase gen types": { output: "export type Json = number\n" } });
     const run = await verify(supabaseProject(), { runner });

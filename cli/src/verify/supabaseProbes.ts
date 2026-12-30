@@ -48,6 +48,10 @@ export function configTomlEnv(toml: string): Record<string, string> {
   for (const [, name] of toml.matchAll(/env\(([A-Z][A-Z0-9_]*)\)/g)) {
     env[name] = KNOWN_CONFIG_ENV[name] ?? `praxis-verify-${name.toLowerCase().replace(/_/g, "-")}`;
   }
+  // The secret of an Auth hook must have the form of one, or the CLI refuses the configuration.
+  for (const [, name] of toml.matchAll(/^\s*secrets\s*=\s*"env\(([A-Z][A-Z0-9_]*)\)"/gm)) {
+    env[name] = `v1,whsec_${Buffer.from(`praxis-verify-${name}`.padEnd(32, "-")).toString("base64")}`;
+  }
   return env;
 }
 

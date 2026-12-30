@@ -101,6 +101,13 @@ export interface ArchitectureRecordBase {
    * person writes it, never create.
    */
   folder?: string;
+  /**
+   * A Supabase project that was adopted: what it had on that day. Its old
+   * migrations never change and its functions keep their public names, so the
+   * checks report what they say about these as notes, and hold only what came
+   * later to the rules. Adoption writes it, never create.
+   */
+  adopted?: AdoptedInfo;
   layers: ArchitectureLayer[];
   moduleRules: ModuleRules;
   /** The contracts code must match, by kind (`openapi`, `database`, `migrations`, …). */
@@ -119,6 +126,13 @@ export interface ArchitectureRecordBase {
   generators: GeneratorId[];
   folderNotes: FolderNote[];
   enforcement: EnforcementInfo;
+}
+
+export interface AdoptedInfo {
+  /** The file name of the last migration it had. */
+  lastMigration: string;
+  /** Its Edge Functions, by folder, which is their address, and whether the platform checked the caller's JWT. */
+  functions: Record<string, { verifyJwt: boolean }>;
 }
 
 /**
@@ -153,7 +167,7 @@ export interface ServerArchitectureRecord extends ArchitectureRecordBase {
 }
 
 /** What a record says that the configuration does not: how a project Praxis did not lay out is shaped, and what it was upgraded from. */
-export type RecordedShape = Pick<ServerArchitectureRecord, "apiPrefix" | "runtime" | "folder" | "upgradedFrom">;
+export type RecordedShape = Pick<ServerArchitectureRecord, "apiPrefix" | "runtime" | "folder" | "adopted" | "upgradedFrom">;
 
 export interface ServerlessArchitectureRecord extends ArchitectureRecordBase {
   architecture: "serverless";

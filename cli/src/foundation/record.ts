@@ -8,6 +8,7 @@ import { z } from "zod";
 import { normalizePath } from "./glob";
 import { isServerlessPlatform, isServerStack, stackDescriptor } from "./stacks";
 import {
+  AdoptedInfo,
   ArchitectureLayer,
   ArchitectureRecord,
   BackendKind,
@@ -34,6 +35,8 @@ export interface ArchitectureInput {
   capabilities: readonly string[];
   /** Feature (module) names. Sorted and de-duplicated in the record. */
   features: readonly string[];
+  /** Functions an adopted Supabase project had, whose names stay as they were. */
+  adopted?: AdoptedInfo;
   praxisVersion: string;
   /** The package manager for the Node parts of the project. */
   packageManager: NodePackageManager;
@@ -51,6 +54,8 @@ export class ArchitectureInputError extends Error {
 }
 
 export const FEATURE_NAME = /^[a-z][a-z0-9_]*$/;
+/** An Edge Function that was there before the project was adopted: the folder is its address, hyphens included. */
+export const FUNCTION_FOLDER = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const CAPABILITY_ID = /^[a-z][a-z0-9-]*$/;
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
@@ -82,7 +87,7 @@ export function buildArchitectureRecord(input: ArchitectureInput): ArchitectureR
   }
   const features = unique(input.features).sort();
   for (const feature of features) {
-    if (!FEATURE_NAME.test(feature)) {
+    if (!FEATURE_NAME.test(feature) && !(input.adopted && feature in input.adopted.functions)) {
       throw new ArchitectureInputError(
         `Feature "${feature}" must start with a lowercase letter and use only lowercase letters, digits and underscores (it becomes a folder and, on Django and Gin, a package name).`,
       );
@@ -241,7 +246,7 @@ const recordFields = {
   envAccess: z.array(z.string()),
   tests: z.array(z.string()),
   sources: z.object({ include: z.array(z.string()), exclude: z.array(z.string()) }).strict(),
-  features: z.array(z.string().regex(FEATURE_NAME)),
+  features: z.array(z.string().regex(FUNCTION_FOLDER)),
   capabilities: z.array(z.string().regex(CAPABILITY_ID)),
   commands: z.record(z.string(), z.string()),
   generators: z.array(generatorId),
@@ -271,13 +276,24 @@ const apiPrefixSchema = z.string().regex(/^(?:\/[A-Za-z0-9._~-]+)*$/, { message:
 
 const folderSchema = z.string().refine((value) => value !== "" && value !== "." && isRelativePath(value) && !value.endsWith("/"), { message: "must be the project's folder in its repository, such as server or apps/api" });
 
+const adoptedSchema = z
+  .object({
+    lastMigration: z.string().regex(/^\d+_[^/]+\.sql$/, { message: "must be the file name of a migration" }),
+    functions: z.record(z.string().regex(FUNCTION_FOLDER), z.object({ verifyJwt: z.boolean() }).strict()),
+  })
+  .strict();
+
 export const architectureRecordSchema = z
   .discriminatedUnion("architecture", [
     z.object({ ...recordFields, architecture: z.literal("server"), stack: z.enum(SERVER_STACKS), apiPrefix: apiPrefixSchema.optional(), runtime: runtimeSchema.optional(), folder: folderSchema.optional() }).strict(),
-    z.object({ ...recordFields, architecture: z.literal("serverless"), platform: z.enum(SERVERLESS_PLATFORMS), folder: folderSchema.optional() }).strict(),
+    z.object({ ...recordFields, architecture: z.literal("serverless"), platform: z.enum(SERVERLESS_PLATFORMS), folder: folderSchema.optional(), adopted: adoptedSchema.optional() }).strict(),
   ])
   .superRefine((record, context) => {
     const ids = record.layers.map((layer) => layer.id);
+    const old = record.architecture === "serverless" ? record.adopted?.functions : undefined;
+    record.features.forEach((feature, index) => {
+      if (!FEATURE_NAME.test(feature) && !(old && feature in old)) context.addIssue({ code: "custom", message: `Feature "${feature}" must start with a lowercase letter and use only lowercase letters, digits and underscores.`, path: ["features", index] });
+    });
     ids.forEach((id, index) => {
       if (ids.indexOf(id) !== index) context.addIssue({ code: "custom", message: `Layer "${id}" is declared twice.`, path: ["layers", index, "id"] });
     });
@@ -308,11 +324,13 @@ export function apiShapeOf(value: unknown): RecordedShape {
   const prefix = apiPrefixSchema.safeParse(raw.apiPrefix);
   const runtime = runtimeSchema.safeParse(raw.runtime);
   const folder = folderSchema.safeParse(raw.folder);
+  const adopted = adoptedSchema.safeParse(raw.adopted);
   const upgradedFrom = recordFields.upgradedFrom.safeParse(raw.upgradedFrom);
   return {
     ...(prefix.success ? { apiPrefix: prefix.data } : {}),
     ...(runtime.success ? { runtime: runtime.data } : {}),
     ...(folder.success && raw.folder !== undefined ? { folder: folder.data } : {}),
+    ...(adopted.success ? { adopted: adopted.data } : {}),
     ...(upgradedFrom.success && raw.upgradedFrom !== undefined ? { upgradedFrom: upgradedFrom.data } : {}),
   };
 }
@@ -361,6 +379,7 @@ const TOP_KEYS = [
   "apiPrefix",
   "runtime",
   "folder",
+  "adopted",
   "anchors",
   "envAccess",
   "tests",

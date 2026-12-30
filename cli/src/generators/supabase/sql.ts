@@ -90,6 +90,10 @@ export interface ResourceSqlOptions {
   identity?: AuthIdentity;
   /** compliance-audit: audit the new table. */
   audit?: boolean;
+  /** An adopted project without Praxis's foundation migration: the migration makes the schema `private` too. */
+  createPrivate?: boolean;
+  /** The trigger function, when the project has a private.set_updated_at of its own. */
+  touch?: string;
 }
 
 export function renderResourceMigration(names: ResourceNames, columns: SqlColumn[], migration: string, options: ResourceSqlOptions = {}): string {
@@ -97,6 +101,7 @@ export function renderResourceMigration(names: ResourceNames, columns: SqlColumn
   const qualified = `public.${table}`;
   const identity = options.identity ?? "platform";
   const caller = CALLER[identity];
+  const touch = options.touch ?? "private.set_updated_at";
   const owner = identity === "clerk"
     ? "  owner_id text not null default (auth.jwt() ->> 'sub') constraint " + `${table}_owner_id_length check (char_length(owner_id) between 1 and 255)`
     : "  owner_id uuid not null default auth.uid() references auth.users (id) on delete cascade";
@@ -110,11 +115,12 @@ export function renderResourceMigration(names: ResourceNames, columns: SqlColumn
       why: [`written by praxiflow add resource ${table}; every row belongs to the signed-in user who created it.`],
       reversible: [
         `yes, while nothing references it: a new migration that runs \`drop table ${qualified};\``,
-        "(private.set_updated_at stays: other tables use it).",
+        `(${touch} stays: other tables use it).`,
       ],
     }),
+    ...(options.createPrivate ? ["-- For what is not part of the Data API: nobody but its owner may use it.", "create schema if not exists private;", ""] : []),
     "-- Sets updated_at on every update. Shared by every generated table; replacing it is harmless.",
-    "create or replace function private.set_updated_at()",
+    `create or replace function ${touch}()`,
     "returns trigger",
     "language plpgsql",
     "set search_path = ''",
@@ -125,7 +131,7 @@ export function renderResourceMigration(names: ResourceNames, columns: SqlColumn
     "end;",
     "$$;",
     "",
-    "revoke all on function private.set_updated_at() from public, anon, authenticated;",
+    `revoke all on function ${touch}() from public, anon, authenticated;`,
     "",
     `create table ${qualified} (`,
     [
@@ -145,7 +151,7 @@ export function renderResourceMigration(names: ResourceNames, columns: SqlColumn
     "",
     `create trigger ${table}_set_updated_at`,
     `  before update on ${qualified}`,
-    "  for each row execute function private.set_updated_at();",
+    `  for each row execute function ${touch}();`,
     "",
     "-- Row level security in the migration that creates the table, with explicit grants.",
     `alter table ${qualified} enable row level security;`,

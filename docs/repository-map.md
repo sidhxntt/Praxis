@@ -41,7 +41,7 @@
 | `cli/src/generators/` | `add resource`, `endpoint`, `function`, `internal`, `rpc`, `job`, `migration` for every backend |
 | `cli/src/verify/` | `praxiflow verify`: static, tests and runtime steps, capability probes |
 | `cli/src/adopt/` | `praxiflow adopt`, what is the same for every stack: the command (`adopt.ts`), which stack a repository is (`detect.ts`, `registry.ts`), the stages and their checks (`stages.ts`, `handover.ts`), what the move did to the business logic (`logic.ts`, `functions.ts`, `logicTypescript.ts`), and helpers for the stacks: the copy and database the code runs with (`sandbox.ts`), the behaviour tests (`behaviour.ts`, `answers.ts`), an HTTP server with PostgreSQL (`server.ts`), `package.json` (`node.ts`), a project in a folder (`folder.ts`) |
-| `cli/src/adopt/stack.ts`, `cli/src/adopt/stacks/` | The interface one adoptable stack implements, and one folder per stack with its line in `index.ts`: today `express/`. The brief for more is `docs/superpowers/specs/2026-12-30-adopt-stacks.md` |
+| `cli/src/adopt/stack.ts`, `cli/src/adopt/stacks/` | The interface one adoptable stack implements, and one folder per stack with its line in `index.ts`: today `express/` and `supabase/` (`database.ts` reads and compares the whole database, `local.ts` runs a Supabase of its own, `toml.ts` reads `config.toml`, `checks.ts` compares settings, functions and commands). The brief for more is `docs/superpowers/specs/2026-12-30-adopt-stacks.md` |
 | `cli/src/composer/manifest.ts` | Manifest type system |
 | `cli/src/composer/compose.ts` | Atomic overlays, patches, packages, env, and token replacement |
 | `cli/src/generator/generate.ts` | Resolve, compose, optionally install and initialize Git |
