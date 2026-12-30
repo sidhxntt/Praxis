@@ -472,12 +472,19 @@ describe("Convex data access and validators", () => {
         "export const loose = query({",
         "  handler: async (ctx) => null,",
         "});",
+        "",
+        "// @praxis:auth user",
+        "export const count = query({",
+        "  args: {},",
+        "  handler: async (ctx) => null,",
+        "});",
       ].join("\n"),
       "convex/tasks/internal.ts": "export const sweep = internalMutation({\n  args: {},\n  handler: async () => null,\n});\n",
     });
     expect(findings.map((finding) => [finding.file, finding.line, finding.severity, finding.message])).toEqual([
       ["convex/tasks/internal.ts", 1, "warning", "internalMutation sweep declares no returns validator."],
       ["convex/tasks/queries.ts", 9, "error", "query loose declares no args or returns validators, so any client can send it anything and read back whatever it returns."],
+      ["convex/tasks/queries.ts", 14, "error", "query count declares no returns validator, so nothing checks what clients read back."],
     ]);
   });
 });

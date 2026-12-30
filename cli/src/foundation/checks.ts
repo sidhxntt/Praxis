@@ -4,6 +4,7 @@
  * names the file, the line, the rule and the fix.
  */
 import { matchesAnyGlob, normalizePath } from "./glob";
+import { adoptedSupabase, isAdopted } from "./adopted";
 import { backendRelative, featureForPath, importAccess, layerForPath, projectPath } from "./model";
 import { ARCHITECTURE_RECORD_FILE } from "./record";
 import { ArchitectureRecord, backendKind, Finding, ProjectFiles } from "./types";
@@ -289,8 +290,10 @@ interface TableState {
 }
 
 /** Whether a migration was there before the project was adopted: it may be applied on a live database, so it never changes. */
-const isOldMigration = (record: ArchitectureRecord, path: string): boolean =>
-  record.adopted !== undefined && (path.split("/").pop() as string) <= record.adopted.lastMigration;
+const isOldMigration = (record: ArchitectureRecord, path: string): boolean => {
+  const adopted = adoptedSupabase(record);
+  return adopted !== undefined && (path.split("/").pop() as string) <= adopted.lastMigration;
+};
 
 const ADOPTED = "It was there when the project was adopted, so this is a note.";
 
@@ -360,7 +363,7 @@ export function checkSupabaseRls(record: ArchitectureRecord, files: ProjectFiles
   const map = toMap(files);
   const tables = migrationTables(record, map);
   // What was open on the day of the adoption, by the migrations of that day alone.
-  const before = record.adopted ? migrationTables(record, new Map([...map].filter(([path]) => isOldMigration(record, path)))) : new Map<string, TableState>();
+  const before = adoptedSupabase(record) ? migrationTables(record, new Map([...map].filter(([path]) => isOldMigration(record, path)))) : new Map<string, TableState>();
   const findings: Finding[] = [];
   for (const name of [...tables.keys()].sort()) {
     const state = tables.get(name) as TableState;
@@ -422,7 +425,7 @@ export function checkSupabaseMigrationHeaders(record: ArchitectureRecord, files:
       line: 1,
       rule: CHECK_RULES.supabaseMigrationHeader,
       severity: "info",
-      message: `${old.length} migration${old.length === 1 ? "" : "s"} up to ${record.adopted!.lastMigration} ${old.length === 1 ? "has" : "have"} no header that says what a migration does, why, and whether it is reversible. They were there when the project was adopted, so this is a note.`,
+      message: `${old.length} migration${old.length === 1 ? "" : "s"} up to ${adoptedSupabase(record)!.lastMigration} ${old.length === 1 ? "has" : "have"} no header that says what a migration does, why, and whether it is reversible. They were there when the project was adopted, so this is a note.`,
       fix: "Nothing: an applied migration never changes. New ones have the header.",
     });
   }
@@ -511,7 +514,7 @@ export function checkSupabaseVerifyJwt(record: ArchitectureRecord, files: Projec
     const entry = `${functionsRoot}/${fn.name}/${record.moduleRules.publicEntry ?? "index.ts"}`;
     const source = map.get(entry);
     if (source !== undefined && hasVerifier(source)) continue;
-    const before = record.adopted?.functions[fn.name];
+    const before = adoptedSupabase(record)?.functions[fn.name];
     // Open before the adoption, and still there: how it checks its caller is the project's own.
     const old = source !== undefined && before?.verifyJwt === false;
     findings.push({
@@ -595,6 +598,13 @@ function declarationBody(lines: string[], index: number): string {
   return body.join("\n");
 }
 
+/** "POST /hooks" of an http.route({ path: "/hooks", method: "POST", ... }), as the record names it. */
+function routeName(body: string): string {
+  const value = (key: string) => new RegExp(`\\b${key}\\s*:\\s*["'\`]([^"'\`]*)`).exec(body)?.[1];
+  const prefix = value("pathPrefix");
+  return `${value("method") ?? ""} ${prefix === undefined ? value("path") ?? "" : `${prefix}*`}`;
+}
+
 const MODE_CHECKS: Readonly<Record<string, { test: RegExp; needs: string }>> = {
   user: { test: /\brequire(?:User|Role|Permission)\s*\(/, needs: "requireUser(ctx) (or requireRole) as its first call" },
   webhook: { test: /\bverify(?:WebhookSecret|StandardWebhook)\s*\(/, needs: "verifyWebhookSecret or verifyStandardWebhook before anything else" },
@@ -605,7 +615,8 @@ export function checkConvexAuthMarkers(record: ArchitectureRecord, files: Projec
   if (backendKind(record) !== "convex") return [];
   const map = toMap(files);
   const root = projectPath(record, record.moduleRules.root);
-  const skipped = record.moduleRules.exclude.map((name) => `${root}/${name}/`);
+  // A folder that only holds functions from before an adoption is no feature, and is read all the same.
+  const skipped = record.moduleRules.exclude.filter((name) => name.startsWith("_")).map((name) => `${root}/${name}/`);
   const findings: Finding[] = [];
   for (const path of sortedPaths(map)) {
     if (!path.startsWith(`${root}/`) || !path.endsWith(".ts") || path.endsWith(".d.ts")) continue;
@@ -619,11 +630,12 @@ export function checkConvexAuthMarkers(record: ArchitectureRecord, files: Projec
       if (!registration && !route) return;
       const what = registration ? `${registration[2]} ${registration[1]}` : "this HTTP route";
       const marker = markerAbove(lines, index);
+      const old = registration ? isAdopted(record, relative, registration[1], registration[2]) : isAdopted(record, relative, routeName(declarationBody(lines, index)), "httpAction");
       const finding = (message: string, fix: string): Finding => ({
         file: path,
         line: index + 1,
         rule: CHECK_RULES.convexAuthMarker,
-        severity: "error",
+        severity: old ? "info" : "error",
         message,
         fix,
       });
@@ -776,7 +788,7 @@ function codeLines(source: string): string[] {
 
 function convexSourceFiles(record: ArchitectureRecord, map: Files): Array<{ path: string; relative: string; source: string }> {
   const root = projectPath(record, record.moduleRules.root);
-  const skipped = record.moduleRules.exclude.filter((name) => name !== "_shared").map((name) => `${root}/${name}/`);
+  const skipped = record.moduleRules.exclude.filter((name) => name.startsWith("_") && name !== "_shared").map((name) => `${root}/${name}/`);
   const result: Array<{ path: string; relative: string; source: string }> = [];
   for (const path of sortedPaths(map)) {
     if (!path.startsWith(`${root}/`) || !/\.[cm]?[jt]sx?$/.test(path) || path.endsWith(".d.ts")) continue;
@@ -845,8 +857,8 @@ export function checkConvexValidators(record: ArchitectureRecord, files: Project
         file: file.path,
         line: index + 1,
         rule: CHECK_RULES.convexValidators,
-        severity: publicFunction ? "error" : "warning",
-        message: `${match[2]} ${match[1]} declares no ${missing.join(" or ")} validator${missing.length === 2 ? "s" : ""}${publicFunction ? ", so any client can send it anything and read back whatever it returns" : ""}.`,
+        severity: isAdopted(record, backendRelative(record, file.path) ?? file.path, match[1], match[2]) ? "info" : publicFunction ? "error" : "warning",
+        message: `${match[2]} ${match[1]} declares no ${missing.join(" or ")} validator${missing.length === 2 ? "s" : ""}${!publicFunction ? "" : missing.length === 2 ? ", so any client can send it anything and read back whatever it returns" : missing[0] === "args" ? ", so any client can send it anything" : ", so nothing checks what clients read back"}.`,
         fix: `Add ${missing.map((key) => (key === "args" ? "args: { ... } (v.* validators for every argument)" : "returns: <validator> (v.null() when it returns nothing)")).join(" and ")} to ${match[1]}.`,
       });
     });

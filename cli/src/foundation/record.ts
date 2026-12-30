@@ -8,7 +8,8 @@ import { z } from "zod";
 import { normalizePath } from "./glob";
 import { isServerlessPlatform, isServerStack, stackDescriptor } from "./stacks";
 import {
-  AdoptedInfo,
+  AdoptedOn,
+  AdoptedSupabase,
   ArchitectureLayer,
   ArchitectureRecord,
   BackendKind,
@@ -36,7 +37,7 @@ export interface ArchitectureInput {
   /** Feature (module) names. Sorted and de-duplicated in the record. */
   features: readonly string[];
   /** Functions an adopted Supabase project had, whose names stay as they were. */
-  adopted?: AdoptedInfo;
+  adopted?: AdoptedSupabase;
   praxisVersion: string;
   /** The package manager for the Node parts of the project. */
   packageManager: NodePackageManager;
@@ -276,21 +277,27 @@ const apiPrefixSchema = z.string().regex(/^(?:\/[A-Za-z0-9._~-]+)*$/, { message:
 
 const folderSchema = z.string().refine((value) => value !== "" && value !== "." && isRelativePath(value) && !value.endsWith("/"), { message: "must be the project's folder in its repository, such as server or apps/api" });
 
-const adoptedSchema = z
+/** What an adopted project had before, on Supabase and on Convex (AdoptedOn). */
+const adoptedSupabase = z
   .object({
     lastMigration: z.string().regex(/^\d+_[^/]+\.sql$/, { message: "must be the file name of a migration" }),
     functions: z.record(z.string().regex(FUNCTION_FOLDER), z.object({ verifyJwt: z.boolean() }).strict()),
   })
   .strict();
+const adoptedConvex = z.object({ functions: z.record(relativePath, z.record(z.string().min(1), z.string())) }).strict();
+const adoptedSchemas: { [P in ServerlessPlatform]: z.ZodType<AdoptedOn[P]> } = { supabase: adoptedSupabase, convex: adoptedConvex };
 
 export const architectureRecordSchema = z
   .discriminatedUnion("architecture", [
     z.object({ ...recordFields, architecture: z.literal("server"), stack: z.enum(SERVER_STACKS), apiPrefix: apiPrefixSchema.optional(), runtime: runtimeSchema.optional(), folder: folderSchema.optional() }).strict(),
-    z.object({ ...recordFields, architecture: z.literal("serverless"), platform: z.enum(SERVERLESS_PLATFORMS), folder: folderSchema.optional(), adopted: adoptedSchema.optional() }).strict(),
+    z.discriminatedUnion("platform", [
+      z.object({ ...recordFields, architecture: z.literal("serverless"), platform: z.literal("supabase"), folder: folderSchema.optional(), adopted: adoptedSupabase.optional() }).strict(),
+      z.object({ ...recordFields, architecture: z.literal("serverless"), platform: z.literal("convex"), folder: folderSchema.optional(), adopted: adoptedConvex.optional() }).strict(),
+    ]),
   ])
   .superRefine((record, context) => {
     const ids = record.layers.map((layer) => layer.id);
-    const old = record.architecture === "serverless" ? record.adopted?.functions : undefined;
+    const old = record.architecture === "serverless" && record.platform === "supabase" ? record.adopted?.functions : undefined;
     record.features.forEach((feature, index) => {
       if (!FEATURE_NAME.test(feature) && !(old && feature in old)) context.addIssue({ code: "custom", message: `Feature "${feature}" must start with a lowercase letter and use only lowercase letters, digits and underscores.`, path: ["features", index] });
     });
@@ -324,22 +331,43 @@ export function apiShapeOf(value: unknown): RecordedShape {
   const prefix = apiPrefixSchema.safeParse(raw.apiPrefix);
   const runtime = runtimeSchema.safeParse(raw.runtime);
   const folder = folderSchema.safeParse(raw.folder);
-  const adopted = adoptedSchema.safeParse(raw.adopted);
   const upgradedFrom = recordFields.upgradedFrom.safeParse(raw.upgradedFrom);
   return {
     ...(prefix.success ? { apiPrefix: prefix.data } : {}),
     ...(runtime.success ? { runtime: runtime.data } : {}),
     ...(folder.success && raw.folder !== undefined ? { folder: folder.data } : {}),
-    ...(adopted.success ? { adopted: adopted.data } : {}),
     ...(upgradedFrom.success && raw.upgradedFrom !== undefined ? { upgradedFrom: upgradedFrom.data } : {}),
   };
+}
+
+/** What a record says the project had when it was adopted, in the form of this platform; undefined when it says nothing or has another form. */
+export function adoptedOn<P extends ServerlessPlatform>(platform: P, value: unknown): AdoptedOn[P] | undefined {
+  const adopted = value && typeof value === "object" ? (value as Record<string, unknown>).adopted : undefined;
+  return adoptedSchemas[platform].safeParse(adopted).data;
+}
+
+const ADOPTED_FORM: Readonly<Record<ServerlessPlatform, { name: string; form: string }>> = {
+  supabase: { name: "Supabase", form: '"lastMigration", and "functions" with the "verifyJwt" of each' },
+  convex: { name: "Convex", form: '"functions" by file, with what each was made with' },
+};
+
+/** Says that `adopted` has the form of the other platform, which zod can only describe key by key. */
+function adoptedOfAnother(value: unknown): string | undefined {
+  const platform = SERVERLESS_PLATFORMS.find((item) => (value as { platform?: unknown } | null)?.platform === item);
+  const other = platform && SERVERLESS_PLATFORMS.find((item) => item !== platform && adoptedOn(item, value));
+  if (!platform || !other) return undefined;
+  return `adopted: this is what a ${ADOPTED_FORM[other].name} project has (${ADOPTED_FORM[other].form}), and "platform" is "${platform}". A ${ADOPTED_FORM[platform].name} project has ${ADOPTED_FORM[platform].form}.`;
 }
 
 /** Parses a record read from disk; throws a readable error when it is invalid. */
 export function parseArchitectureRecord(value: unknown): ArchitectureRecord {
   const result = architectureRecordSchema.safeParse(value);
   if (!result.success) {
-    const issues = result.error.issues.map((issue) => `${issue.path.join(".") || "(record)"}: ${issue.message}`);
+    const another = adoptedOfAnother(value);
+    const issues = [
+      ...result.error.issues.filter((issue) => !another || issue.path[0] !== "adopted").map((issue) => `${issue.path.join(".") || "(record)"}: ${issue.message}`),
+      ...(another ? [another] : []),
+    ];
     throw new ArchitectureInputError(`${ARCHITECTURE_RECORD_FILE} is invalid:\n- ${issues.join("\n- ")}`);
   }
   return canonicalArchitectureRecord(result.data as ArchitectureRecord);

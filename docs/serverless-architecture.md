@@ -76,7 +76,7 @@ docs/operations/manual-setup.md
 | Every table is private or has success, unauthenticated and another-user tests | foundation suite |
 | Rate limiting and idempotency are database-enforced and unreachable from clients | foundation suite |
 | Generated code is current | `verify` (`static.convex-codegen` offline, `runtime.convex` against what Convex writes); CI: push to a local backend, `git diff --exit-code convex/_generated` |
-| The marker matches the code; the database only in `handler.ts`; validators on every public function | `praxiflow doctor --architecture` (`convex-auth-marker`, `convex-db-outside-handler`, `convex-validators`), without the project's dependencies |
+| The marker matches the code; the database only in `handler.ts`; validators on every public function | `praxiflow doctor --architecture` (`convex-auth-marker`, `convex-db-outside-handler`, `convex-validators`), without the project's dependencies. The marker and the validators are a note for functions from before the project [adopted Praxis](agent-foundation.md) |
 
 `convex/_generated/api.d.ts` and the `Env` type of `server.d.ts` depend only
 on the function modules and the variables `convex/convex.config.ts` declares.

@@ -89,11 +89,11 @@ export async function checkStage(root: string, state: AdoptionState, { stack, de
       result.logic = await stack.compare(root, state, plan.tree);
       progress("Checking the copy as a Praxis project");
       result.records = await handOver(copy, state, templatesRoot, await stack.commands(root, state), result.logic);
-      return [...(await stack.anchors(copy)), ...ownFormat(await verifyCopy(copy, true, progress), result.records, stack.formatter)];
+      return [...(await stack.anchors(copy)), ...ownFormat(await verifyCopy(copy, true, progress, stack.unconfigured), result.records, stack.formatter)];
     }
     await rm(path.join(copy, ANSWERS_FILE), { force: true });
     progress("Running praxiflow verify in full");
-    const found = await verifyCopy(copy, false, progress);
+    const found = await verifyCopy(copy, false, progress, stack.unconfigured);
     if (found.length === 0) found.push(...(await tryGenerators(stack, copy, progress)));
     if (found.length === 0) result.logic = await stack.compare(root, state, plan.tree);
     return found;
@@ -106,7 +106,7 @@ async function tryGenerators(stack: AdoptStack, copy: string, progress: (text: s
   progress("Trying the generators");
   const { named, findings } = await stack.generate(copy);
   if (findings.length) return findings;
-  return (await verifyCopy(copy, true, progress)).map((item) => ({ ...item, message: `After ${named}, in the copy: ${item.message}` }));
+  return (await verifyCopy(copy, true, progress, stack.unconfigured)).map((item) => ({ ...item, message: `After ${named}, in the copy: ${item.message}`, fix: `A generator wrote this in a copy, so correct what it meets there: the project's own code, tests or settings. ${item.fix}` }));
 }
 
 /** What the old code did, as stage 1 recorded it. */

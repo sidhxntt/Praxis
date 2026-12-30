@@ -567,7 +567,7 @@ function buildAdoptSchema(): Schema {
             differences: {
               type: "array",
               items: object({
-                kind: { enum: ["function", "condition", "calculation", "query", "field", "number", "text", "result", "order", "call"] },
+                kind: { enum: ["function", "condition", "calculation", "query", "field", "number", "text", "result", "order", "call", "statement"] },
                 before: { ...nullable, description: "The code before; null when it is new. Long code is cut, and a text that may be a secret is not repeated." },
                 after: { ...nullable, description: "The code now; null when it is gone." },
                 file: { type: "string", description: "Where to look: the new code when there is some, else the old." },

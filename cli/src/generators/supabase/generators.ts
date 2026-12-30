@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { adoptedSupabase } from "../../foundation/adopted";
 import { supabaseMigrationTables } from "../../foundation/checks";
 import { ChangeSet, insertAtAnchor } from "../changes";
 import { parseFields } from "../fields";
@@ -133,7 +134,7 @@ async function finishWithTypes(
   if (missing) throw failed(missing);
   let types: string;
   try {
-    types = await tools.generateTypes(project.root, project.name ?? path.basename(project.root), project.record.adopted !== undefined);
+    types = await tools.generateTypes(project.root, project.name ?? path.basename(project.root), adoptedSupabase(project.record) !== undefined);
   } catch (error) {
     throw failed(error instanceof Error ? error.message : String(error));
   }
@@ -190,8 +191,8 @@ export async function generateSupabaseResource(name: string, options: SupabaseGe
   const audit = project.record.capabilities.includes("compliance-audit");
   const sql = [...(await migrationMap(project, changes)).values()].join("\n");
   // Another function of that name would be replaced, and the tables that use it with it.
-  const own = project.record.adopted !== undefined && /\bcreate\s+(?:or\s+replace\s+)?function\s+private\.set_updated_at\b/i.test(sql.split(TOUCH).join(""));
-  await changes.create(`${project.migrations}/${migration}`, renderResourceMigration(names, columns, migration.replace(/\.sql$/, ""), { identity: project.authProvider, audit, createPrivate: project.record.adopted !== undefined && !/\bcreate\s+schema\s+(?:if\s+not\s+exists\s+)?"?private\b/i.test(sql), ...(own ? { touch: "private.praxis_set_updated_at" } : {}) }));
+  const own = adoptedSupabase(project.record) !== undefined && /\bcreate\s+(?:or\s+replace\s+)?function\s+private\.set_updated_at\b/i.test(sql.split(TOUCH).join(""));
+  await changes.create(`${project.migrations}/${migration}`, renderResourceMigration(names, columns, migration.replace(/\.sql$/, ""), { identity: project.authProvider, audit, createPrivate: adoptedSupabase(project.record) !== undefined && !/\bcreate\s+schema\s+(?:if\s+not\s+exists\s+)?"?private\b/i.test(sql), ...(own ? { touch: "private.praxis_set_updated_at" } : {}) }));
   await changes.create(`${project.tests}/${test}`, renderResourceTest(names, columns, test, project.authProvider));
   const commands = project.record.commands;
   return finishWithTypes("resource", project, changes, options, {
@@ -243,7 +244,7 @@ export async function generateSupabaseFunction(name: string, options: SupabaseGe
   if (project.functionNames.includes(fn)) {
     throw alreadyExists(`${project.functions}/${fn}`, "A function is generated once; edit its handler.ts.");
   }
-  if (mode === "public" && project.record.adopted && !(await hasPolicyTable(project))) {
+  if (mode === "public" && adoptedSupabase(project.record) && !(await hasPolicyTable(project))) {
     throw new GeneratorError(
       "not_available",
       "A public function is rate-limited in the database, with the tables and functions of Praxis's foundation migration. This project was adopted and does not have them. " +

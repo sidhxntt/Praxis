@@ -279,6 +279,8 @@ export interface AdoptStack<D extends Detected = Detected, S extends AdoptionSta
   run(job: StageJob<S, D, P>, then: (copy: string) => Promise<Finding[]>): Promise<StageRun<S>>;
   /** Compares the functions of the start commit with those of now (functions.ts, compareFunctions). */
   compare(root: string, state: S, foundation: Tree): Promise<LogicReport>;
+  /** Steps of praxiflow verify, by id, that a new project of this stack does not configure either, so their notes ask for nothing. */
+  unconfigured?: readonly string[];
   /** Whether the generators can work on every module the project had, without writing. */
   anchors(copy: string): Promise<Finding[]>;
   /** Uses them on the copy, before praxiflow verify judges it again. `named`: what ran, for its findings. */

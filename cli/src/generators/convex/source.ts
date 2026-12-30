@@ -6,7 +6,8 @@
  */
 import { GeneratorError } from "../types";
 
-const IMPORT = /^import\s+(type\s+)?\{([^}]*)\}\s+from\s+"([^"]+)";[ \t]*$/gm;
+/** With either quote, and with or without a semicolon: an adopted project keeps its own style. */
+const IMPORT = /^import\s+(type\s+)?\{([^}]*)\}\s+from\s+("([^"]+)"|'([^']+)')(;?)[ \t]*$/gm;
 
 function strip(name: string): string {
   return name.replace(/^type\s+/, "");
@@ -23,7 +24,7 @@ export function ensureNamedImport(source: string, module: string, names: readonl
   IMPORT.lastIndex = 0;
   let found: RegExpExecArray | null = null;
   for (let match = IMPORT.exec(source); match; match = IMPORT.exec(source)) {
-    if (match[3] === module && Boolean(match[1]) === typeOnly) found = match;
+    if ((match[4] ?? match[5]) === module && Boolean(match[1]) === typeOnly) found = match;
   }
   if (found) {
     const existing = found[2].split(",").map((name) => name.trim()).filter(Boolean);
@@ -32,17 +33,26 @@ export function ensureNamedImport(source: string, module: string, names: readonl
     const merged = [...existing, ...missing].sort(byName);
     const head = `import ${typeOnly ? "type " : ""}`;
     const statement = found[0].includes("\n")
-      ? `${head}{\n${merged.map((name) => `  ${name},`).join("\n")}\n} from "${module}";`
-      : `${head}{ ${merged.join(", ")} } from "${module}";`;
+      ? `${head}{\n${merged.map((name) => `  ${name},`).join("\n")}\n} from ${found[3]}${found[6]}`
+      : `${head}{ ${merged.join(", ")} } from ${found[3]}${found[6]}`;
     return source.slice(0, found.index) + statement + source.slice(found.index + found[0].length);
   }
-  const statement = `import ${typeOnly ? "type " : ""}{ ${[...names].sort(byName).join(", ")} } from "${module}";`;
+  return addImport(source, `import ${typeOnly ? "type " : ""}{ ${[...names].sort(byName).join(", ")} } from "${module}";`, module, file);
+}
+
+/** Adds `import <name> from "<module>"` when the file gives nothing that name yet. */
+export function ensureDefaultImport(source: string, module: string, name: string, file: string): string {
+  return new RegExp(`^import\\s+(?:[^;"']*[\\s{,])?${name}\\b[^;"']*\\sfrom\\s`, "m").test(source) ? source : addImport(source, `import ${name} from "${module}";`, module, file);
+}
+
+/** A new import after the last one. */
+function addImport(source: string, statement: string, module: string, file: string): string {
   const lines = source.split("\n");
   let last = -1;
   let inImport = false;
   lines.forEach((text, index) => {
     if (/^import\s/.test(text)) inImport = true;
-    if (inImport && /;\s*$/.test(text)) {
+    if (inImport && /["'];?\s*$/.test(text)) {
       last = index;
       inImport = false;
     }
@@ -56,6 +66,9 @@ export function ensureNamedImport(source: string, module: string, names: readonl
 export function appendBlock(source: string, block: string): string {
   return `${source.replace(/\s*$/, "")}\n\n${block.replace(/\s*$/, "")}\n`;
 }
+
+/** Whether a file has something of its own with this name, exported or not: const modules = import.meta.glob(...). */
+export const hasOwn = (source: string, name: string): boolean => new RegExp(`^(?:export\\s+)?(?:const|let|var|(?:async\\s+)?function|class)\\s+${name}\\b`, "m").test(source);
 
 /** Whether a file already declares `export const <name>` or `export (async) function <name>`. */
 export function declares(source: string, name: string): boolean {

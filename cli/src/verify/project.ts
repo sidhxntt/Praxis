@@ -235,7 +235,8 @@ function normaliseRecord(raw: Json): ArchitectureRecord {
   if (Array.isArray(raw.capabilities)) record.capabilities = raw.capabilities.filter((item): item is string => typeof item === "string");
   if (asString(raw.apiPrefix) !== undefined) record.apiPrefix = raw.apiPrefix as string;
   const adopted = asObject(raw.adopted);
-  if (adopted && asString(adopted.lastMigration)) record.adopted = { lastMigration: adopted.lastMigration as string, functions: Object.keys(asObject(adopted.functions) ?? {}) };
+  // Convex has another form of this field, which nothing here reads.
+  if (record.platform === "supabase" && adopted && asString(adopted.lastMigration)) record.adopted = { lastMigration: adopted.lastMigration as string, functions: Object.keys(asObject(adopted.functions) ?? {}) };
   const runtime = asObject(raw.runtime);
   if (runtime) {
     record.runtime = {};

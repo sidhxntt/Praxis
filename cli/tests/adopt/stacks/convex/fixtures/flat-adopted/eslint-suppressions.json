@@ -1,0 +1,54 @@
+{
+  "convex/crons.ts": {
+    "@convex-dev/no-top-of-hour-crons": {
+      "count": 1
+    }
+  },
+  "convex/http.ts": {
+    "praxis/function-contract": {
+      "count": 2
+    }
+  },
+  "convex/labels.ts": {
+    "praxis/function-contract": {
+      "count": 2
+    }
+  },
+  "convex/loans.ts": {
+    "praxis/function-contract": {
+      "count": 2
+    }
+  },
+  "convex/loans/handler.ts": {
+    "@convex-dev/explicit-table-ids": {
+      "count": 5
+    },
+    "@convex-dev/no-collect-in-query": {
+      "count": 3
+    }
+  },
+  "convex/member_notes/handler.ts": {
+    "@convex-dev/explicit-table-ids": {
+      "count": 1
+    }
+  },
+  "convex/tools.ts": {
+    "@convex-dev/require-access-control": {
+      "count": 1
+    },
+    "@convex-dev/require-args-validator": {
+      "count": 1
+    },
+    "praxis/function-contract": {
+      "count": 3
+    }
+  },
+  "convex/tools/handler.ts": {
+    "@convex-dev/explicit-table-ids": {
+      "count": 3
+    },
+    "@convex-dev/no-collect-in-query": {
+      "count": 2
+    }
+  }
+}

@@ -17,13 +17,15 @@ export interface FunctionReader {
   read(file: string, text: string): CodeUnit[];
   /** Gives the functions that belong together where a name cannot say it the same `route`. `before` are the old files. */
   connect?(old: readonly CodeUnit[], now: readonly CodeUnit[], before: ReadonlyMap<string, string>): void;
+  /** Adds what this stack compares itself. The files are those that were read, old and new. */
+  also?(report: LogicReport, before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>): LogicReport;
 }
 
 /** Both words: someone may also ask not to edit the order of some rules. */
 const GENERATED = /@generated|(file|code) (is|was) (auto-?|automatically )?generated|generated[^]{0,200}do not (edit|modify)|do not (edit|modify)[^]{0,200}generated/i;
 
 /** `foundation` is what Praxis writes itself, which is not listed as new. */
-export async function compareFunctions(root: string, startCommit: string, foundation: Tree, { isCode, read: readFunctions, connect }: FunctionReader): Promise<LogicReport> {
+export async function compareFunctions(root: string, startCommit: string, foundation: Tree, { isCode, read: readFunctions, connect, also }: FunctionReader): Promise<LogicReport> {
   const names = (output: string) => output.split("\0").filter(isCode).sort();
   const before = new Map(names(git(root, "ls-tree", "-r", "-z", "--name-only", startCommit).output).map((file) => [file, git(root, "show", `${startCommit}:./${file}`).output]));
   const after = new Map(await Promise.all(names(git(root, "ls-files", "-z").output).map(async (file): Promise<[string, string]> => [file, await readFile(path.join(root, file), "utf8").catch(() => "")])));
@@ -41,5 +43,7 @@ export async function compareFunctions(root: string, startCommit: string, founda
   const old = read(before);
   const now = read(after);
   connect?.(old, now, before);
-  return compareLogic({ before: old, after: now, known: read(known), unread: [...unread] });
+  const report = compareLogic({ before: old, after: now, known: read(known), unread: [...unread] });
+  const written = (files: ReadonlyMap<string, string>) => new Map([...files].filter(([, text]) => !GENERATED.test(text.slice(0, 600))));
+  return also ? also(report, written(before), written(after)) : report;
 }

@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { validateConfig } from "../../src/config/schema";
@@ -142,6 +143,28 @@ describe("add function and add internal on Convex", () => {
     await generatedIsCurrent(root);
     const check = await runArchitectureCheck(root);
     expect(check.findings.filter((finding) => finding.severity === "error")).toEqual([]);
+  });
+
+  it("adds every import its test uses, in the style of a file that was there before", async () => {
+    const root = await convexProject();
+    const file = path.join(root, "convex/notes/handler.test.ts");
+    await writeFile(file, "import { expect, it } from 'vitest'\nimport { signedIn } from '../../tests/helpers'\n\nit('works', async () => expect(await signedIn()).toBeTruthy())\n");
+    await generateFunction("notes", "archive", { cwd: root, auth: "user" });
+    await generateInternal("notes", "recount", { cwd: root });
+    const imports = (await read(root, "convex/notes/handler.test.ts")).split("\n").filter((line) => line.startsWith("import "));
+    expect(imports.sort()).toEqual([
+      'import schema from "../schema";',
+      'import { api, internal } from "../_generated/api";',
+      'import { convexTest } from "convex-test";',
+      "import { describe, expect, it } from 'vitest'",
+      'import { modules } from "../test.setup";',
+      'import { recount } from "./internal";',
+      "import { signedIn } from '../../tests/helpers'",
+    ].sort());
+    // convex-test's own way to list the modules, in the test file itself.
+    await writeFile(file, 'import { expect, it } from "vitest";\n\nconst modules = import.meta.glob("../**/*.*s");\n\nit("works", () => expect(modules).toBeTruthy());\n');
+    await generateFunction("notes", "restore", { cwd: root, auth: "user" });
+    expect(await read(root, "convex/notes/handler.test.ts")).not.toContain("test.setup");
   });
 
   it("refuses a kind that does not fit the auth mode, a missing --auth and an unknown feature", async () => {

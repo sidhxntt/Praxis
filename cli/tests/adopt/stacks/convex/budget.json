@@ -1,0 +1,6 @@
+{
+  "packed": 28000,
+  "unpacked": 162000,
+  "entries": 12,
+  "reason": "Adopting a Convex backend: eleven modules in dist/adopt/stacks/convex/ and dist/foundation/adopted.js, 149 kB of code and text with the help and the output schema. Of that, comparing statement by statement (statements.js) is 24 kB. Another 9 kB is what the two platforms need to share the record: a form of `adopted` for each, the check that names the wrong one, and the entries of the changelog, which is in the package. No templates and no dependency."
+}

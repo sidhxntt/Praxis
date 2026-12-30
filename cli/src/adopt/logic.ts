@@ -100,7 +100,7 @@ export interface LogicPlace {
 }
 
 export interface LogicDifference {
-  kind: FactKind | "order" | "function";
+  kind: FactKind | "order" | "function" | "statement";
   /** The code before; null when it is new. */
   before: string | null;
   /** The code now; null when this function no longer has it. */
@@ -628,17 +628,20 @@ function alike(fact: Fact, candidates: readonly Fact[]): Fact | undefined {
 
 /* -------------------------------------------------------------- as text */
 
-const LEAD: ReadonlyArray<LogicDifference["kind"]> = ["function", "condition", "calculation", "query", "field", "number", "text", "result", "order", "call"];
+const LEAD: ReadonlyArray<LogicDifference["kind"]> = ["function", "condition", "calculation", "query", "field", "number", "text", "result", "order", "call", "statement"];
 /** What is changed or gone comes before what is new, and a decision before a text. */
-const rank = (difference: LogicDifference) => (difference.before === null ? LEAD.length : 0) + LEAD.indexOf(difference.kind);
+export const rank = (difference: LogicDifference) => (difference.before === null ? LEAD.length : 0) + LEAD.indexOf(difference.kind);
 
 function display(fact: Fact): string {
   if (fact.kind === "text") return `${fact.number ? `${fact.number} ` : ""}"${withoutSecret(fact.text)}"`;
   if (fact.kind === "number" && fact.context) return `${fact.context.replace(/#\d+$/, "()")}: ${fact.text}`;
   if (fact.kind === "field" && fact.value) return `${fact.text}: ${fact.value}`;
   if (fact.kind === "call" || fact.kind === "query") return `${fact.text}()`;
-  return (fact.shown ?? fact.text).replace(/(["'`])((?:\\.|(?!\1)[^\\])*)\1/g, (_all, quote: string, text: string) => `${quote}${withoutSecret(text)}${quote}`);
+  return withoutKeys(fact.shown ?? fact.text);
 }
+
+/** Code whose texts are shortened where they may be a key. */
+const withoutKeys = (source: string) => source.replace(/(["'`])((?:\\.|(?!\1)[^\\])*)\1/g, (_all, quote: string, text: string) => `${quote}${withoutSecret(text)}${quote}`);
 
 /** A fact before and now, as the list shows the two. */
 function versions(before: Fact, now: Fact): [string, string] {
@@ -666,6 +669,10 @@ function excerpts(before: string, after: string): [string, string] {
   const from = Math.max(0, index - 40);
   return [cut(before, from), cut(after, from)];
 }
+
+/** Code of a statement for the list, and two versions of one from shortly before they differ, without what may be a key. */
+export const shownCode = (text: string): string => excerpt(withoutKeys(text));
+export const shownVersions = (before: string, after: string): [string, string] => excerpts(withoutKeys(before), withoutKeys(after));
 
 const spot = ({ file, line }: LogicPlace) => `${file}:${line}`;
 /** Code in a sentence, also when it holds backticks, the way Prettier writes it. */
