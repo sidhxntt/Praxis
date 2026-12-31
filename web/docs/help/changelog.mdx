@@ -9,6 +9,12 @@ See what is new in each release, and the steps to take if you are coming from an
 npx praxiflow@latest --version
 ```
 
+## 2.9.0
+
+- **`praxiflow view` is a full dashboard.** It shows the command to run next, each feature with its routes, tests, findings and commits, verify runs, trends over 7, 30 or 90 days, the files you changed, everything you can add, and your other Praxis projects. See [the command](/docs/reference/cli#open-the-dashboard).
+- **A new look for the pages Praxis opens on your computer.** The dashboard and the template gallery share one design, in light or dark, and work without a connection.
+- **Praxis remembers verify runs and counts on your computer**, for the dashboard: numbers, step names, results and times, with the project's folder and name. It keeps no code and no environment variable, sends nothing anywhere, and is off in CI. Set `PRAXIS_HISTORY=off` to turn it off.
+
 ## 2.8.0
 
 - **Adopt more than Express.** `praxiflow adopt` now takes Django, Gin, Supabase and Convex backends, and an Express backend together with its frontend. Your access rules, old migrations, function addresses and business logic stay what they are. See [Adopt an existing project](/docs/build/adopt-a-project).

@@ -42,7 +42,7 @@ claude --plugin-dir ./plugin
 ```
 
 The `praxiflow` server needs Node.js 20 or newer. Its tools above are those of
-praxiflow 2.8.0; `npx -y praxiflow@latest mcp` runs the latest release from
+praxiflow 2.9.0; `npx -y praxiflow@latest mcp` runs the latest release from
 npm. Check the plugin with `claude plugin validate ./plugin`.
 
 ## Without the plugin
