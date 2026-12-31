@@ -11,6 +11,9 @@ export type Metric = "findings" | "problems" | "edited" | "missingEnv" | "featur
 
 export const HISTORY_OFF = "Nothing is recorded: history is off (PRAXIS_HISTORY=off, or CI).";
 
+/** What a chart is drawn at before it has measured its place: no wider than the narrowest phone leaves it. */
+const FIRST_FRAME = { width: 220, height: 170 };
+
 const COLORS = ["var(--color-primary)", "var(--color-chart-2)"];
 
 /**
@@ -42,7 +45,7 @@ export function TrendChart({ series, tall }: { series: Array<{ metric: Metric; l
   const config: ChartConfig = Object.fromEntries(series.map(({ metric, label }, index) => [metric, { label, color: COLORS[index] }]));
   return (
     <div>
-      <ChartContainer config={config} className={tall ? "aspect-auto h-[250px] w-full" : "aspect-auto h-[170px] w-full"} role="group" aria-label={`${series.map((item) => item.label).join(" and ")}, by day`}>
+      <ChartContainer initialDimension={FIRST_FRAME} config={config} className={tall ? "aspect-auto h-[250px] w-full" : "aspect-auto h-[170px] w-full"} role="group" aria-label={`${series.map((item) => item.label).join(" and ")}, by day`}>
         <AreaChart accessibilityLayer data={points} margin={{ left: 0, right: 12, top: 8 }}>
           <defs>
             {series.map(({ metric }) => (
@@ -79,7 +82,7 @@ export function RunChart({ runs, label }: { runs: HistoryRun[]; label: string })
   const rows = runs.map((run) => ({ at: run.at, value: run.durationMs / size, result: `${run.ok ? "Passed" : "Failed"} in ${duration(run.durationMs)}`, failed: run.ok ? "" : "✕" }));
   return (
     <div>
-      <ChartContainer config={{ value: { label, color: COLORS[0] } }} className="aspect-auto h-[200px] w-full" role="group" aria-label={`${label}: how long each took`}>
+      <ChartContainer initialDimension={FIRST_FRAME} config={{ value: { label, color: COLORS[0] } }} className="aspect-auto h-[200px] w-full" role="group" aria-label={`${label}: how long each took`}>
         <BarChart accessibilityLayer data={rows} margin={{ top: 20, right: 4 }}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="at" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} tickFormatter={date} />
@@ -109,7 +112,7 @@ export function CommitChart({ times }: { times: string[] }) {
   }
   return (
     <div>
-      <ChartContainer config={{ commits: { label: "Commits", color: COLORS[0] } }} className="aspect-auto h-[200px] w-full" role="group" aria-label="Commits per day">
+      <ChartContainer initialDimension={FIRST_FRAME} config={{ commits: { label: "Commits", color: COLORS[0] } }} className="aspect-auto h-[200px] w-full" role="group" aria-label="Commits per day">
         <BarChart accessibilityLayer data={rows} margin={{ top: 8, right: 4 }}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={8} minTickGap={32} tickFormatter={date} />
@@ -125,7 +128,7 @@ export function CommitChart({ times }: { times: string[] }) {
 
 export function FeatureChart({ counts }: { counts: Array<{ feature: string; commits: number }> }) {
   return (
-    <ChartContainer config={{ commits: { label: "Commits", color: COLORS[0] } }} className="aspect-auto w-full" style={{ height: counts.length * 34 + 10 }} role="group" aria-label={counts.map((row) => `${row.feature} ${plural(row.commits, "commit")}`).join(", ")}>
+    <ChartContainer initialDimension={FIRST_FRAME} config={{ commits: { label: "Commits", color: COLORS[0] } }} className="aspect-auto w-full" style={{ height: counts.length * 34 + 10 }} role="group" aria-label={counts.map((row) => `${row.feature} ${plural(row.commits, "commit")}`).join(", ")}>
       <BarChart accessibilityLayer data={counts} layout="vertical" margin={{ right: 32 }}>
         <XAxis type="number" hide />
         <YAxis type="category" dataKey="feature" width={110} tickLine={false} axisLine={false} />
