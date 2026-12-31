@@ -143,7 +143,8 @@ describe("visual gallery browser flow", () => {
     await preview.getByRole("button", { name: "Close" }).focus();
     await page.keyboard.press("Escape");
     await preview.waitFor({ state: "hidden" });
-    expect(await page.evaluate(() => document.activeElement?.textContent)).toBe(name);
+    // The dialog gives the focus back just after it is gone.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.textContent)).toBe(name);
   }), 30_000);
 
   it("follows the system's light or dark, and remembers the other when asked", () => onGallery(async (page, url) => {
