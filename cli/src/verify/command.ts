@@ -1,8 +1,9 @@
 import path from "node:path";
+import { History, recordVerifyRun } from "../view/history";
 import { formatVerifyHelp, VerifyCommand } from "./cliSpec";
 import { createHumanRenderer, formatJson, useColor } from "./format";
 import { loadVerifyProject } from "./project";
-import { runVerify, SignalTarget, verifyExitCode } from "./runner";
+import { runVerify, SignalTarget, verifyExitCode, VerifyRun } from "./runner";
 import type { CommandRunner, HttpGet, HttpRequest, VerifyStep } from "./types";
 
 export interface VerifyIo {
@@ -21,6 +22,8 @@ export interface VerifyIo {
   toolReady?: (name: string, args: readonly string[]) => { ok: boolean; detail: string };
   now?: () => number;
   signals?: SignalTarget;
+  /** Where the run is remembered for praxiflow view; nowhere when absent. */
+  history?: History;
 }
 
 /**
@@ -49,8 +52,14 @@ export async function runVerifyCommand(command: VerifyCommand, io: VerifyIo): Pr
     now: io.now,
     signals: io.signals,
   };
+  const startedAt = new Date();
+  const start = performance.now();
+  const remember = async (run: VerifyRun) => {
+    if (io.history) await recordVerifyRun(io.history, run, { source: "cli", startedAt, durationMs: performance.now() - start });
+  };
   if (command.json) {
     const run = await runVerify(common);
+    await remember(run);
     io.write(formatJson(run.report));
     return verifyExitCode(run.report);
   }
@@ -72,6 +81,7 @@ export async function runVerifyCommand(command: VerifyCommand, io: VerifyIo): Pr
       stepSkipped: (skipped) => (header(), events.stepSkipped?.(skipped)),
     },
   });
+  await remember(run);
   header();
   renderer.summary(run);
   return verifyExitCode(run.report);

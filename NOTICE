@@ -48,7 +48,7 @@ material keeps its own licence.
 
    Where:  cli/templates/ui.catalog/fonts/<family>/ (stored once; copied into
            a generated project's public/fonts/<family>/)
-           cli/gallery-app/app/fonts/ (the gallery page's own fonts)
+           cli/gallery-app/app/fonts/ (Geist, for the pages in item 6)
            web/public/fonts/ (the website's copies)
    Source: Google Fonts families, as packaged by Fontsource (@fontsource and
            @fontsource-variable on npm); cli/scripts/ui/fonts.json pins each
@@ -81,7 +81,19 @@ material keeps its own licence.
            design library. The owner settles its terms; replace the picture
            before using it anywhere else.
 
-6. Two agent skills
+6. The pages Praxis opens on your own machine
+
+   Where:  cli/gallery-app/ (their source; components/ui/ holds shadcn/ui
+           components, some unchanged)
+           cli/templates/ui.catalog/gallery/ (the template gallery and
+           praxiflow view, built)
+   Source: shadcn/ui (https://ui.shadcn.com, MIT License, Copyright (c) 2023
+           shadcn), React, Next.js, Radix UI, Recharts, Lucide and what those
+           need, and the Geist typeface (SIL Open Font License 1.1).
+   Licence: each one's own; the texts are in
+           cli/templates/ui.catalog/gallery/THIRD-PARTY-LICENSES.txt.
+
+7. Two agent skills
 
    Where:  cli/templates/foundation.design/files/skills/threejs/ and
            cli/templates/foundation.design/files/skills/web-motion/ (copied into a

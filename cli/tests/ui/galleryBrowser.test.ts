@@ -25,31 +25,22 @@ describe("visual gallery browser flow", () => {
       expect(page.url()).toBe(session.url);
       expect(await page.title()).toBe("Choose a Praxis landing page");
       expect(await page.locator('script[src^="/_next/static/"]').count()).toBeGreaterThan(0);
-      expect(await page.locator("h1").textContent()).toContain("Choose a direction, then make it yours.");
-      expect(await page.locator(".compatibility").textContent())
-        .toContain("a thin wrapper for Next.js, Vite, Vue, Astro and Angular");
+      expect(await page.locator("h1").textContent()).toBe("Choose a landing page");
       expect(await page.locator("text=/Unhandled Runtime Error|Internal Server Error|Failed to compile/i").count())
         .toBe(0);
+      expect(await page.locator("#praxis-starter").count()).toBe(0);
 
-      await page.locator("#open-filters").click();
-      await page.locator("#filter-drawer").waitFor({ state: "visible" });
-      await page.waitForTimeout(350);
-      expect((await page.locator("#filter-drawer").boundingBox())?.x).toBeGreaterThan(900);
-      await page.locator(".drawer-close").click();
-      // It slides out before it goes.
-      expect(await page.locator(".filter-drawer").evaluate((element) =>
-        getComputedStyle(element).display)).not.toBe("none");
-      await page.locator(".filter-drawer").waitFor({ state: "hidden" });
-      await page.locator("#open-filters").click();
-      await page.locator("#filter-drawer").waitFor({ state: "visible" });
+      await page.locator("#traits button", { hasText: "vision" }).click();
+      expect(await page.locator("#traits button[aria-pressed=true]").textContent()).toBe("vision");
+      expect(await page.locator("#count").textContent()).toBe(`1 of ${UI_STYLE_IDS.length} styles`);
+      await page.locator("#traits button", { hasText: "All pages" }).click();
       await page.locator("#search").fill("Omni");
       expect(await page.locator("#count").textContent()).toBe(`1 of ${UI_STYLE_IDS.length} styles`);
-      await page.locator(".show-results").click();
       const card = page.locator(".card");
       await card.focus();
       await page.keyboard.press("Enter");
       await page.locator("#preview").waitFor({ state: "visible" });
-      expect(await page.locator("#preview").evaluate((dialog: HTMLDialogElement) => {
+      expect(await page.locator("#preview").evaluate((dialog: HTMLElement) => {
         const rect = dialog.getBoundingClientRect();
         return Math.abs((window.innerWidth - rect.width) / 2 - rect.left) < 2;
       })).toBe(true);
@@ -81,7 +72,7 @@ describe("visual gallery browser flow", () => {
       const fit = await page.locator(".live-stage").evaluate((stage: HTMLElement) => {
         const device = stage.querySelector(".live-device")!.getBoundingClientRect();
         const box = stage.getBoundingClientRect();
-        const dialog = stage.closest("dialog")!.getBoundingClientRect();
+        const dialog = stage.closest("[role=dialog]")!.getBoundingClientRect();
         const bar = stage.previousElementSibling!.getBoundingClientRect();
         return { box, device, dialog, bar };
       });
@@ -90,15 +81,13 @@ describe("visual gallery browser flow", () => {
       expect(fit.device.height).toBeGreaterThanOrEqual(fit.box.height - 1);
       expect(Math.abs(fit.dialog.height - (fit.bar.height + fit.box.height))).toBeLessThan(4);
 
-      await page.locator(".device-toggle button", { hasText: "Phone" }).click();
+      await page.locator("#preview button", { hasText: "Phone" }).click();
       await page.waitForFunction(() => {
         const frame = document.querySelector("#preview-frame") as HTMLIFrameElement | null;
         return frame?.contentWindow?.innerWidth === 390 && frame.contentWindow.innerHeight === 844;
       });
 
       await page.setViewportSize({ width: 390, height: 844 });
-      expect(await page.locator("#preview").evaluate((dialog: HTMLDialogElement) =>
-        dialog.scrollHeight > dialog.clientHeight)).toBe(true);
       await page.locator("#select").scrollIntoViewIfNeeded();
       expect(await page.locator("#select").evaluate((element: HTMLElement) => {
         const rect = element.getBoundingClientRect();
@@ -134,62 +123,61 @@ describe("visual gallery browser flow", () => {
     }
   }
 
-  it("keeps the keyboard in the filter drawer, closes it on Escape and gives the focus back", () => onGallery(async (page, url) => {
+  it("keeps the keyboard in the preview, closes it on Escape and gives the focus back", () => onGallery(async (page, url) => {
     await page.goto(url, { waitUntil: "networkidle" });
-    const drawer = page.locator("#filter-drawer");
-    const focused = () => page.evaluate(() => {
-      const element = document.activeElement!;
-      return element === document.body ? "body" : element.closest("#filter-drawer") ? "drawer" : `outside: ${element.outerHTML.slice(0, 80)}`;
-    });
-    await page.locator("#open-filters").focus();
+    const card = page.locator(".card").first();
+    const name = await card.textContent();
+    await card.focus();
     await page.keyboard.press("Enter");
-    await drawer.waitFor({ state: "visible" });
-    expect(await page.evaluate(() => document.activeElement?.id)).toBe("search");
-
-    // Once round and further, both ways. A modal dialog may pass through the browser's own controls (body), never through the page.
-    const stops = await drawer.locator("button, input").count() + 3;
+    const preview = page.locator("#preview");
+    await preview.waitFor({ state: "visible" });
     for (const key of ["Tab", "Shift+Tab"]) {
-      const seen = new Set<string>();
-      for (let step = 0; step < stops; step += 1) {
+      for (let step = 0; step < 8; step += 1) {
         await page.keyboard.press(key);
-        seen.add(await focused());
+        expect(await page.evaluate(() => {
+          const element = document.activeElement!;
+          return element === document.body || element.closest("#preview") || element.hasAttribute("data-radix-focus-guard") ? "" : element.outerHTML.slice(0, 80);
+        }), key).toBe("");
       }
-      expect([...seen].filter((place) => place !== "body"), key).toEqual(["drawer"]);
     }
-    // The page behind takes no focus, also not from a script.
-    await page.evaluate(() => (document.querySelector(".card") as HTMLElement).focus());
-    expect(await focused()).not.toMatch(/^outside/);
-
+    await preview.getByRole("button", { name: "Close" }).focus();
     await page.keyboard.press("Escape");
-    await drawer.waitFor({ state: "hidden" });
-    expect(await page.evaluate(() => document.activeElement?.id)).toBe("open-filters");
-    expect(await page.locator("#open-filters").getAttribute("aria-expanded")).toBe("false");
-
-    // A click beside the drawer closes it and does not reach the page.
-    await page.locator("#open-filters").click();
-    await drawer.waitFor({ state: "visible" });
-    await page.mouse.click(200, 450);
-    await drawer.waitFor({ state: "hidden" });
-    expect(await page.locator("#preview").isVisible()).toBe(false);
-
-    // Selecting the search text with the mouse may end beside the drawer: that is no click beside it.
-    await page.locator("#open-filters").click();
-    await drawer.waitFor({ state: "visible" });
-    await page.locator("#search").fill("Omni");
-    await page.waitForTimeout(350); // it has slid in
-    const search = (await page.locator("#search").boundingBox())!;
-    await page.mouse.move(search.x + 100, search.y + search.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(200, search.y + search.height / 2, { steps: 4 });
-    await page.mouse.up();
-    expect(await drawer.evaluate((element: HTMLDialogElement) => element.open)).toBe(true);
-
-    // Escape closes the drawer from a filled search field too, and keeps the search.
-    await page.keyboard.press("Escape");
-    await drawer.waitFor({ state: "hidden" });
-    expect(await page.locator("#search").inputValue()).toBe("Omni");
-    expect(await page.locator("#count").textContent()).toBe(`1 of ${UI_STYLE_IDS.length} styles`);
+    await preview.waitFor({ state: "hidden" });
+    // The dialog gives the focus back just after it is gone.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.textContent)).toBe(name);
   }), 30_000);
+
+  it("follows the system's light or dark, and remembers the other when asked", () => onGallery(async (page, url) => {
+    const dark = () => page.evaluate(() => document.documentElement.classList.contains("dark"));
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto(url);
+    expect(await dark()).toBe(true);
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect.poll(dark).toBe(false);
+    await page.locator("#theme").click();
+    expect(await dark()).toBe(true);
+    await page.reload();
+    expect(await dark()).toBe(true);
+    // Back on the system's own choice, it follows the system again.
+    await page.locator("#theme").click();
+    expect(await dark()).toBe(false);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect.poll(dark).toBe(true);
+  }), 30_000);
+
+  it("offers the plain starter page when the terminal takes it", async () => {
+    const session = await startGallery({ timeoutMs: 25_000, starter: true });
+    const page = await browser.newPage();
+    try {
+      await page.goto(session.url);
+      await page.locator("#praxis-starter").click();
+      expect(await session.selection).toBe("starter");
+      await page.locator("#status", { hasText: "return to the terminal" }).waitFor();
+    } finally {
+      await page.close();
+      await session.close();
+    }
+  }, 30_000);
 
   it("says when the catalog is loading or cannot be loaded, and tries again", () => onGallery(async (page, url) => {
     const answers = [

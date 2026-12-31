@@ -51,7 +51,17 @@ material keeps its own licence.
    Licence: SIL Open Font License 1.1. Each family's licence and copyright line
            is in LICENSE.txt beside its files.
 
-3. Two agent skills
+3. The pages Praxis opens on your own machine
+
+   Where:  templates/ui.catalog/gallery/ (the template gallery and praxiflow
+           view, built)
+   They are built with components from shadcn/ui (https://ui.shadcn.com, MIT
+   License, Copyright (c) 2023 shadcn), React, Next.js, Radix UI, Recharts,
+   Lucide and what those need, and set in Geist (SIL Open Font License 1.1).
+   Licence: each one's own; the texts are in THIRD-PARTY-LICENSES.txt beside
+           the pages.
+
+4. Two agent skills
 
    Where:  templates/foundation.design/files/skills/threejs/ and
            templates/foundation.design/files/skills/web-motion/ (copied into a

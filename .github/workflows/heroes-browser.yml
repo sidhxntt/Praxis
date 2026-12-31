@@ -5,6 +5,8 @@ name: Landing pages in a browser
 # serious or critical axe violations, LCP and CLS inside their budgets, and the
 # headline in the Next.js server-rendered HTML (cli/tests/ui/heroesBrowser.test.ts).
 # It takes several minutes per target, so it is a separate, non-required check.
+# local-pages opens the two pages Praxis serves on a person's own machine, the
+# template gallery and praxiflow view, which ci.yml leaves out: it has no browser.
 
 on:
   pull_request:
@@ -63,3 +65,18 @@ jobs:
           path: heroes-browser-${{ matrix.target }}.json
           if-no-files-found: ignore
           retention-days: 14
+
+  local-pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npm --workspace cli exec -- playwright install --with-deps chromium
+      - name: Open the template gallery and praxiflow view
+        run: npm --workspace cli exec -- vitest run tests/ui/galleryBrowser.test.ts tests/view/browser.test.ts

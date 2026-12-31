@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "shadcn": {
+      "command": "npx",
+      "args": ["--yes", "shadcn@4.24.1", "mcp"]
+    }
+  }
+}

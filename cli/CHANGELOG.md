@@ -2,6 +2,24 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## Unreleased
+
+### Added
+
+- **`praxiflow view` is a full dashboard.** A menu on the left opens twelve sections, and everything the commands know about a project has a place:
+  - **Overview:** the command to run next, eight figures, a card for each feature, findings over time, the latest commits and the stack.
+  - **Features:** what each feature folder serves, its tests, findings, changed files and commits, and what `explain` says about it.
+  - **API:** the routes with the feature that serves each, or a serverless project's functions, HTTP routes, scheduled jobs and tables, with a filter.
+  - **Verify runs:** how long each run took, which failed, and the steps of the latest one beside the run before it.
+  - **Trends:** findings, problems, edited files, missing variables, features and routes over 7, 30 or 90 days.
+  - **Files, Activity, Add and upgrade:** line counts of what changed since generation, the agent files, commits per day and per feature from Git, what `upgrade` would do, and every module you can add, ready to copy.
+  - **Projects:** the other Praxis projects on this computer, one click away.
+  - Architecture, Environment and Health are as before, with doctor's notes and the fixes it knows. A frontend-only project has a shorter menu.
+- **The pages Praxis opens on your computer have a new look, on [shadcn/ui](https://ui.shadcn.com):** `praxiflow view` and the template gallery (`praxiflow templates` and the builder), with the same menu, cards, tables and charts. Both follow your system's light or dark theme, and the switch in the header is remembered for both.
+  - In the gallery the traits are a menu with how many pages have each, the search is on the page, and the plain starter page is a button in the header.
+  - Both are built before a release and run without a connection. The licences of what is in them are in `THIRD-PARTY-LICENSES.txt` beside them.
+- **Praxis remembers verify runs and counts for the dashboard.** `praxiflow view`, `praxiflow verify` and the `verify` MCP tool add a line to a file in your own state folder (`~/Library/Application Support/praxis` on macOS, `~/.local/state/praxis` on Linux, `%LOCALAPPDATA%\praxis\State` on Windows): the project's folder and name, counts, step names, results and durations. It holds no code, no text of a finding and no environment variable, it is never sent anywhere, and nothing is written in the project. `PRAXIS_HISTORY=off` turns it off, `PRAXIS_STATE_DIR` moves it, and it is off in CI.
+
 ## 2.8.0 — 2026-12-30
 
 ### Added

@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { isUiStyleId, supportsUiTemplate, UI_STYLES, UiStyleId } from "./catalog";
 import { loadMediaLock, MediaUnavailableError, readMedia } from "./media";
+import { inlineScripts, isPageAsset, readPageAsset } from "./pages";
 
 export interface GalleryOptions {
   galleryRoot?: string;
@@ -32,14 +33,6 @@ const STATIC_FILES = new Map([
   ["/index.html", ["index.html", "text/html; charset=utf-8"]],
 ] as const);
 type StaticPath = "/" | "/index.html";
-
-const NEXT_ASSET_TYPES = new Map([
-  [".css", "text/css; charset=utf-8"],
-  [".js", "text/javascript; charset=utf-8"],
-  [".woff2", "font/woff2"],
-  [".webp", "image/webp"],
-  [".svg", "image/svg+xml"],
-] as const);
 
 export function startGallery(options: GalleryOptions & { starter: true }): Promise<GallerySession<GalleryChoice>>;
 export function startGallery(options?: GalleryOptions): Promise<GallerySession>;
@@ -160,6 +153,8 @@ async function handleRequest(
     if (pathname === "/catalog.json") {
       response.setHeader("content-type", "application/json; charset=utf-8");
       response.setHeader("cache-control", "no-store");
+      // The starter page has no preview, so it is a button of the page and not an entry here.
+      if (context.starter) response.setHeader("x-praxis-starter", "1");
       let catalog: string;
       try {
         catalog = await readFile(path.resolve(root, "../catalog.json"), "utf8");
@@ -173,21 +168,12 @@ async function handleRequest(
       }
       return send(response, 200, catalog);
     }
-    if (/^\/_next\/static\/[a-zA-Z0-9._/-]+$/.test(pathname)) {
-      const extension = path.extname(pathname);
-      const contentType = NEXT_ASSET_TYPES.get(extension as ".css" | ".js" | ".woff2" | ".webp" | ".svg");
-      if (!contentType) return send(response, 404, "Not found");
-      const assetPath = path.resolve(root, `.${pathname}`);
-      const staticRoot = path.resolve(root, "_next/static");
-      if (!assetPath.startsWith(`${staticRoot}${path.sep}`)) return send(response, 404, "Not found");
-      try {
-        const bytes = await readFile(assetPath);
-        response.setHeader("content-type", contentType);
-        response.setHeader("cache-control", "public, max-age=31536000, immutable");
-        return send(response, 200, bytes);
-      } catch {
-        return send(response, 404, "Not found");
-      }
+    if (isPageAsset(pathname)) {
+      const asset = await readPageAsset(root, pathname);
+      if (!asset) return send(response, 404, "Not found");
+      response.setHeader("content-type", asset.type);
+      response.setHeader("cache-control", "public, max-age=31536000, immutable");
+      return send(response, 200, asset.bytes);
     }
     const live = pathname.match(/^\/live\/([a-z0-9-]+)\/(?:index\.html)?$/);
     if (live && isUiStyleId(live[1])) {
@@ -269,8 +255,8 @@ async function handleRequest(
         `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict`,
       );
     }
-    const page = await readFile(path.join(root, filename));
-    return send(response, 200, context.starter ? page.toString("utf8").replace("</body>", `${STARTER_BUTTON}</body>`) : page);
+    const page = await readFile(path.join(root, filename), "utf8");
+    return send(response, 200, page, galleryCsp(page));
   }
   if (request.method === "POST" && pathname === "/select") {
     const requestOrigin = request.headers.origin;
@@ -338,9 +324,7 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   }
 }
 
-// The starter page has no preview, so it is a button over the built gallery rather than a card.
-const STARTER_BUTTON = `<script>addEventListener("load",()=>{const b=document.createElement("button");b.type="button";b.id="praxis-starter";b.textContent="Use the plain starter page";b.style.cssText="position:fixed;left:16px;bottom:16px;z-index:40;padding:12px 18px;border-radius:999px;border:1px solid #fff;background:#111;color:#fff;font:500 14px system-ui,sans-serif;cursor:pointer";b.onclick=async()=>{b.disabled=true;let ok=false;try{ok=(await fetch("/select",{method:"POST",headers:{"content-type":"application/json"},body:'{"id":"starter"}'})).ok}catch{}b.textContent=ok?"Starter page selected. You can close this tab.":"Praxis is no longer waiting"};document.body.appendChild(b)})</script>`;
-const GALLERY_CSP = "default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'";
+const galleryCsp = (page: string) => `default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' ${inlineScripts(page)}; connect-src 'self'; frame-src 'self'`;
 // The live previews render each template exactly as it ships, with its self-hosted
 // fonts served from /fonts/; nothing may leave the machine.
 const LIVE_CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self'; frame-ancestors 'self'";
@@ -362,7 +346,7 @@ async function filmAvailable(templatesRoot: string, id: string): Promise<boolean
   return readMedia(templatesRoot, lock, probe).then(() => true, () => false);
 }
 
-function send(response: ServerResponse, status: number, body: string | Buffer, csp = GALLERY_CSP): void {
+function send(response: ServerResponse, status: number, body: string | Buffer, csp = "default-src 'none'"): void {
   response.statusCode = status;
   response.setHeader("x-content-type-options", "nosniff");
   response.setHeader("content-security-policy", csp);

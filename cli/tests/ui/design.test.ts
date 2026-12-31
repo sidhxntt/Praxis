@@ -158,7 +158,7 @@ describe("design reference", () => {
     for (const file of await readdir(live)) {
       expect(await readFile(path.join(live, file), "utf8"), file).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
     }
-    for (const file of ["components/PraxisHero.tsx", "app/page.tsx", "app/globals.css"]) {
+    for (const file of ["app/layout.tsx", "app/page.tsx", "app/view/page.tsx", "app/globals.css"]) {
       expect(await readFile(path.resolve("gallery-app", file), "utf8"), file).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
     }
   });

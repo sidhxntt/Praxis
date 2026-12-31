@@ -231,7 +231,8 @@ install rather than skipping the check.
   `verify` in the new project.
 - `diff` answers "what changed since generation".
 - For the user (not for you): `npx praxiflow view` opens a read-only
-  dashboard of the architecture, health and API in their browser. The `view` tool
+  dashboard of the features, architecture, API, health, verify runs and trends
+  in their browser. The `view` tool
   starts it; suggest it when they want to see the project rather than read it.
 - A project with a frontend carries a design and agent kit: skills in
   `.claude/skills/` (`web-design` for any UI work, `brand`, `threejs`,

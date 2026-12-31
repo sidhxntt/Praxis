@@ -142,7 +142,7 @@ praxiflow view                                   # read-only dashboard in the br
 praxiflow templates                              # the landing-page templates in a local gallery
 ```
 
-Run `praxiflow view` inside a project for a read-only dashboard on `127.0.0.1`: the architecture map with any `doctor --architecture` findings, the project's health with a button that runs `verify --fast`, and the API routes with the environment variable names each module needs (never their values).
+Run `praxiflow view` inside a project for a read-only dashboard on `127.0.0.1`: the command to run next, each feature with its routes, tests, findings and last commit, the architecture map, the API, the environment variable names each module needs (never their values), health, verify runs, trends, changed files, commits, and your other Praxis projects. See [praxiflow view](docs/cli-commands.md#praxiflow-view).
 
 ### Design and agent kit
 

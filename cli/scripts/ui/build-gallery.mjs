@@ -1,11 +1,12 @@
 import { execFile } from "node:child_process";
-import { cp, readdir, rm } from "node:fs/promises";
+import { cp, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { buildLivePreviews } from "./build-live.mjs";
 import { exportToWeb } from "./export-web.mjs";
+import { thirdPartyLicenses } from "./licenses.mjs";
 
 const run = promisify(execFile);
 const require = createRequire(import.meta.url);
@@ -30,8 +31,10 @@ for (const entry of await readdir(targetRoot)) {
   }
 }
 
-await cp(path.join(outputRoot, "index.html"), path.join(targetRoot, "index.html"));
+// The gallery and praxiflow view: one build, so they share their scripts.
+for (const page of ["index.html", "view.html"]) await cp(path.join(outputRoot, page), path.join(targetRoot, page));
 await cp(path.join(outputRoot, "_next"), path.join(targetRoot, "_next"), { recursive: true });
+await writeFile(path.join(targetRoot, "THIRD-PARTY-LICENSES.txt"), await thirdPartyLicenses(cliRoot));
 
 const live = await buildLivePreviews();
 console.log(`Next.js gallery export and ${live.length} live previews are current.`);
