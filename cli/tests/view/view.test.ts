@@ -1,14 +1,14 @@
 import { request as httpRequest } from "node:http";
-import { appendFile, readdir, stat, writeFile } from "node:fs/promises";
+import { appendFile, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { validateConfig } from "../../src/config/schema";
 import { runLifecycleCommand } from "../../src/lifecycle/cli";
 import { exitCodeFor } from "../../src/cli/exitCodes";
-import { assembleViewData, envNames, routeGroups, ViewData } from "../../src/view/data";
+import { assembleViewData, envNames, routeGroups, snapshotOf, ViewData } from "../../src/view/data";
+import { History, projectId } from "../../src/view/history";
 import { refusePath, startViewServer, ViewSession } from "../../src/view/server";
 import { ProjectNotFoundError } from "../../src/lifecycle/project";
-import { renderViewPage } from "../../src/view/page";
 import { runViewCommand } from "../../src/view/command";
 import type { VerifyStep } from "../../src/verify/types";
 import { cleanupScratch, generate, scratch, VERSION } from "../lifecycle/helpers";
@@ -33,6 +33,13 @@ const convex = () => validateConfig({
   shape: "backend",
   packageManager: "npm",
   backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" } },
+});
+const supabase = () => validateConfig({
+  schemaVersion: 4,
+  name: "desk",
+  shape: "backend",
+  packageManager: "npm",
+  backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" } },
 });
 const frontend = () => validateConfig({
   schemaVersion: 4,
@@ -104,6 +111,30 @@ describe("view data", () => {
     expect(data.api.env.map((group) => group.module)).toContain("auth.jwt");
   });
 
+  it("describes each feature by its folder: files, routes, findings and changes", () => {
+    const auth = expressData.features.find((feature) => feature.name === "auth");
+    expect(auth).toMatchObject({ path: "src/modules/auth", findings: 1, changed: 2, functions: [], commits: 0, lastChange: null });
+    expect(auth?.tests).toBeGreaterThan(0);
+    // GET /me is under another path and tag, but auth's routes.ts serves it.
+    expect(auth?.routes).toContainEqual({ method: "GET", path: "/api/v1/me" });
+    const live = expressData.api.groups.flatMap((group) => group.routes).find((route) => route.path.endsWith("/health/live"));
+    expect(live?.feature).toBeNull();
+  });
+
+  it("carries what status, diff, upgrade and the configuration say", () => {
+    const data = expressData;
+    expect(data.next.command).toBe("praxiflow doctor --architecture");
+    expect(data.next.reason).toMatch(/^1 place breaks/);
+    expect(data.facts).toContainEqual({ label: "Sign-in", value: "jwt" });
+    expect(data.changes.entries).toContainEqual({ path: "src/modules/auth/leak.ts", status: "added", additions: 1, deletions: 0, binary: false, secret: false });
+    expect(data.changes.entries).toContainEqual(expect.objectContaining({ path: "src/modules/auth/errors.ts", status: "modified" }));
+    expect(JSON.stringify(data.changes)).not.toContain("DEBUG_FLAG");
+    expect(data.agentFiles).toMatchObject({ available: true, stale: [] });
+    expect(data.addable.generators.some((command) => command.startsWith("praxiflow add resource"))).toBe(true);
+    expect(data.upgrade).toMatchObject({ available: false, to: VERSION });
+    expect(snapshotOf(data)).toMatchObject({ findings: 1, edited: 1, features: data.features.length });
+  });
+
   it("never carries an environment value", () => {
     expect(JSON.stringify(expressData)).not.toContain(SECRET);
   });
@@ -116,6 +147,31 @@ describe("view data", () => {
     expect(data.api.contract).toBeNull();
     expect(data.api.groups).toEqual([]);
     expect(data.api.note).toMatch(/Convex has no OpenAPI contract/);
+    expect(data.api.functions).toContainEqual(expect.objectContaining({ name: "notes/queries:list", kind: "query", feature: "notes", file: "convex/notes/queries.ts" }));
+    expect(data.api.functions.map((fn) => fn.kind)).toEqual(expect.arrayContaining(["mutation", "action", "HTTP route", "scheduled job"]));
+    expect(data.api.tables).toContain("notes");
+    expect(data.features.find((feature) => feature.name === "notes")?.functions).toContain("notes/queries:list");
+  }, 60_000);
+
+  it("finds the Convex functions of a full-stack project", async () => {
+    const root = await generate(validateConfig({
+      schemaVersion: 4,
+      name: "app",
+      shape: "fullstack",
+      packageManager: "npm",
+      backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" } },
+      frontend: { framework: "vite", language: "typescript" },
+    }));
+    const data = await assembleViewData({ cwd: root, praxisVersion: VERSION });
+    const list = data.api.functions.find((fn) => fn.name === "notes/queries:list");
+    expect(list?.feature).toBe("notes");
+    expect((await stat(path.join(root, list?.file ?? "missing"))).isFile()).toBe(true);
+  }, 60_000);
+
+  it("lists Edge Functions with who may call them, and the tables, on Supabase", async () => {
+    const data = await assembleViewData({ cwd: await generate(supabase()), praxisVersion: VERSION });
+    expect(data.api.functions).toContainEqual(expect.objectContaining({ name: "health", kind: "Edge Function", access: "open: verify_jwt = false", file: "supabase/functions/health/index.ts" }));
+    expect(data.api.tables.length).toBeGreaterThan(0);
   }, 60_000);
 
   it("shows doctor for a frontend-only project and says there are no layers or routes", async () => {
@@ -165,14 +221,6 @@ describe("view data", () => {
     for (const bad of ["", "/etc/passwd", "../secret", "src/../../x", "C:/x", "a\\b", "a\0b"]) expect(refusePath(bad), bad).not.toBeNull();
     expect(refusePath("src/modules/auth")).toBeNull();
   });
-
-  it("serves a self-contained page that adds project text only as text", () => {
-    const page = renderViewPage();
-    expect(page).not.toMatch(/<script[^>]+src=|<link[^>]+href=|https?:\/\/(?!www\.w3\.org)/);
-    expect(page).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write/);
-    expect(page).toContain("prefers-color-scheme:dark");
-    expect(page).toContain("prefers-reduced-motion");
-  });
 });
 
 interface Reply {
@@ -201,6 +249,7 @@ function fetchRaw(session: ViewSession, pathname: string, options: { method?: st
 
 describe("view server", () => {
   let session: ViewSession;
+  let history: History;
   const steps: VerifyStep[] = [
     { id: "static.one", title: "first check", phase: "static", run: async () => ({ ok: true, findings: [] }) },
     {
@@ -213,7 +262,8 @@ describe("view server", () => {
   const withToken = (pathname: string) => `${pathname}${pathname.includes("?") ? "&" : "?"}session=${session.token}`;
 
   beforeAll(async () => {
-    session = await startViewServer({ root: expressRoot, port: 0, praxisVersion: VERSION, verify: { steps, findExecutable: () => "/bin/true", toolReady: () => ({ ok: true, detail: "" }) } });
+    history = new History(await scratch("praxis-view-history-"), true);
+    session = await startViewServer({ root: expressRoot, port: 0, praxisVersion: VERSION, history, verify: { steps, findExecutable: () => "/bin/true", toolReady: () => ({ ok: true, detail: "" }) } });
   });
   afterAll(() => session.close());
 
@@ -228,11 +278,21 @@ describe("view server", () => {
     const page = await fetchRaw(session, withToken("/"));
     expect(page.status).toBe(200);
     expect(page.headers["content-type"]).toMatch(/text\/html/);
-    expect(page.headers["content-security-policy"]).toMatch(/default-src 'none'/);
+    const policy = String(page.headers["content-security-policy"]);
+    expect(policy).toMatch(/default-src 'none'/);
+    // Its own inline scripts run by hash; any other does not.
+    expect(/script-src ([^;]+)/.exec(policy)?.[1]).toMatch(/^'self'(?: 'sha256-[A-Za-z0-9+/=]+')+$/);
+    expect(page.body).not.toMatch(/(?:src|href)="(?:https?:)?\/\//);
+    const assets = [...page.body.matchAll(/(?:src|href)="(\/_next\/[^"]+)"/g)].map((match) => match[1]);
+    expect(assets.length).toBeGreaterThan(0);
+    for (const asset of new Set(assets)) {
+      expect((await fetchRaw(session, withToken(asset))).status, asset).toBe(200);
+      expect((await fetchRaw(session, asset)).status, asset).toBe(403);
+    }
     expect(page.headers["set-cookie"]?.[0]).toMatch(/HttpOnly; SameSite=Strict/);
     const data = await fetchRaw(session, withToken("/api/data"));
     expect(data.status).toBe(200);
-    expect(JSON.parse(data.body)).toMatchObject({ schemaVersion: 1, kind: "server" });
+    expect(JSON.parse(data.body)).toMatchObject({ schemaVersion: 2, kind: "server" });
     const explained = await fetchRaw(session, withToken("/api/explain?path=src/modules/auth"));
     expect(explained.status).toBe(200);
     expect(JSON.parse(explained.body)).toMatchObject({ ok: true, path: "src/modules/auth", layer: { id: "modules" } });
@@ -255,9 +315,60 @@ describe("view server", () => {
     expect(events[3].data).toMatchObject({ ok: false });
   });
 
+  it("remembers what it read and each verify run, outside the project", async () => {
+    const before = await snapshot(expressRoot);
+    expect((await fetchRaw(session, withToken("/api/data"))).status).toBe(200);
+    expect((await fetchRaw(session, withToken("/api/verify"), { method: "POST", headers: { origin: session.origin } })).status).toBe(200);
+    const reply = JSON.parse((await fetchRaw(session, withToken("/api/history"))).body);
+    expect(reply.enabled).toBe(true);
+    // The project did not change, so looking again adds nothing.
+    expect(reply.snapshots).toHaveLength(1);
+    expect(reply.snapshots[0]).toMatchObject({ findings: 1, edited: 1 });
+    expect(reply.runs.at(-1)).toMatchObject({
+      source: "view",
+      fast: true,
+      ok: false,
+      steps: [{ id: "static.one", title: "first check", ok: true, findings: 0 }, { id: "static.two", ok: false, findings: 1 }],
+    });
+    expect(await snapshot(expressRoot)).toEqual(before);
+    const kept = (await Promise.all((await readdir(history.folder)).map((file) => readFile(path.join(history.folder, file), "utf8")))).join("");
+    // Counts only: no finding text and no value.
+    for (const text of ["broken", "mend it", "src/a.ts", SECRET]) expect(kept).not.toContain(text);
+  }, 60_000);
+
+  it("shows another known project by its id, and no other folder", async () => {
+    const other = await generate(convex());
+    const unknown = await generate(frontend());
+    await history.sawProject({ root: other, name: "app", stack: "Convex" });
+    const listed = JSON.parse((await fetchRaw(session, withToken("/api/projects"))).body);
+    expect(listed.current).toBe(projectId(expressRoot));
+    expect(listed.projects.map((project: { id: string }) => project.id).sort()).toEqual([projectId(expressRoot), projectId(other)].sort());
+    const data = await fetchRaw(session, withToken(`/api/data?project=${projectId(other)}`));
+    expect(JSON.parse(data.body)).toMatchObject({ backend: "convex" });
+    const explained = await fetchRaw(session, withToken(`/api/explain?path=convex/notes&project=${projectId(other)}`));
+    expect(JSON.parse(explained.body)).toMatchObject({ feature: { name: "notes" } });
+    for (const id of [projectId(unknown), encodeURIComponent(unknown), encodeURIComponent("../.."), "0"]) {
+      for (const route of ["/api/data", "/api/history", "/api/explain?path=src"]) {
+        expect((await fetchRaw(session, withToken(`${route}${route.includes("?") ? "&" : "?"}project=${id}`))).status, `${route} ${id}`).toBe(404);
+      }
+      expect((await fetchRaw(session, withToken(`/api/verify?project=${id}`), { method: "POST", headers: { origin: session.origin } })).status).toBe(404);
+    }
+  }, 60_000);
+
+  it("says why a project cannot be read", async () => {
+    const broken = await startViewServer({ root: expressRoot, praxisVersion: VERSION, data: async () => { throw new Error("no such thing"); } });
+    try {
+      const reply = await fetchRaw(broken, `/api/data?session=${broken.token}`);
+      expect(reply.status).toBe(500);
+      expect(JSON.parse(reply.body)).toEqual({ ok: false, error: "no such thing" });
+    } finally {
+      await broken.close();
+    }
+  });
+
   it("rejects a request without the token or with a wrong one", async () => {
     expect((await fetchRaw(session, "/")).status).toBe(403);
-    expect((await fetchRaw(session, "/api/data")).status).toBe(403);
+    for (const route of ["/api/data", "/api/history", "/api/projects"]) expect((await fetchRaw(session, route)).status, route).toBe(403);
     expect((await fetchRaw(session, "/api/data?session=wrong")).status).toBe(403);
     expect((await fetchRaw(session, "/api/data", { headers: { cookie: `praxis_view_${session.port}=wrong` } })).status).toBe(403);
     expect((await fetchRaw(session, "/api/verify", { method: "POST", headers: { origin: session.origin } })).status).toBe(403);
@@ -280,13 +391,13 @@ describe("view server", () => {
       expect(reply.status, bad).toBe(400);
       expect(reply.body).not.toContain("root:");
     }
-    for (const file of ["/.env", "/praxis.config.json", "/../.env", "/src/server.ts"]) {
+    for (const file of ["/.env", "/praxis.config.json", "/../.env", "/src/server.ts", "/index.html/../../catalog.json", "/_next/static/chunks/missing.js", "/_next/static/%2e%2e/%2e%2e/catalog.json"]) {
       expect((await fetchRaw(session, withToken(file))).status, file).toBe(404);
     }
   });
 
   it("never sends an environment value in any response", async () => {
-    const paths = ["/", "/api/data", "/api/explain?path=.env", "/api/explain?path=src/config"];
+    const paths = ["/", "/api/data", "/api/history", "/api/projects", "/api/explain?path=.env", "/api/explain?path=src/config"];
     for (const pathname of paths) expect((await fetchRaw(session, withToken(pathname))).body, pathname).not.toContain(SECRET);
   }, 60_000);
 });

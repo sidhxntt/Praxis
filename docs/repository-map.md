@@ -49,7 +49,8 @@
 | `cli/module-changelog.json` | Known defects in already-generated modules, read by `praxiflow doctor`, with the repairs `doctor --fix` applies |
 | `cli/src/agentDocs/` | The 1.x agent-file renderer, kept for frontend-only projects and the anchors documentation; backends get their agent files from `cli/src/foundation/` |
 | `cli/src/ui/` | UI catalog, gallery server, browser/terminal selection |
-| `cli/src/view/` | `praxiflow view`: the read-only project dashboard on 127.0.0.1 |
+| `cli/src/view/` | `praxiflow view`: the read-only project dashboard on 127.0.0.1. `data.ts` assembles what the page draws, with `features.ts` (the project feature by feature) and `activity.ts` (Git); `history.ts` keeps counts and verify runs in the person's state folder; `server.ts` serves it; `types.ts` is what the server and the page say to each other |
+| `cli/gallery-app/` | The two pages Praxis opens on the person's own machine, on shadcn/ui: the template gallery (`app/page.tsx`) and `praxiflow view` (`app/view/`). `components/ui/` holds the shadcn components (`components.json` pins their style); `ui:gallery` builds both into `cli/templates/ui.catalog/gallery/`, which is committed, and `cli/src/ui/pages.ts` serves them |
 | `cli/templates/` | Bundled manifest modules and generated UI artifacts |
 | `cli/scripts/ui/` | Authoring/generation pipeline for the landing-page templates |
 | `cli/scripts/runtime/` | Runtime harness: generate, install, start and probe; the capability specs; infrastructure validation; determinism |

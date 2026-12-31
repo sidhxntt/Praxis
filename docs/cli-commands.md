@@ -22,7 +22,7 @@ Every command takes `--help`. Every command that changes a project takes `--dry-
 | `praxiflow sync [--dry-run] [--force] [--json]` | [Regenerate the agent files](#praxiflow-sync) from `praxis.architecture.json` and the code |
 | `praxiflow explain <path> [--json]` | [Explain a path](#praxiflow-explain): layer, rules, imports, generator and docs |
 | `praxiflow status [--json]` | The status view, also as JSON |
-| `praxiflow view [--port <port>] [--no-open]` | [A read-only dashboard in the browser](#praxiflow-view): architecture map, health and verify, API routes and environment variable names. For people; agents use the JSON commands |
+| `praxiflow view [--port <port>] [--no-open]` | [A read-only dashboard in the browser](#praxiflow-view): features, architecture, API, environment, health, verify runs, trends, files, commits and your other projects. For people; agents use the JSON commands |
 | `praxiflow templates [--framework <framework>] [--out <dir>]` | [The landing-page templates in a local gallery](#praxiflow-templates): waits for a pick; works outside a project |
 | `praxiflow feature <name> [--framework <framework>] [--stack <stack>] [--project <dir>] [--out <dir>]` | [One feature for a project Praxis did not generate](#praxiflow-feature): `seo`, `design`, or a backend capability as reference code |
 | `praxiflow adopt [--check \| --next] [--config <file>] [--project <dir>] [--json]` | [Bring an existing backend onto the Praxis architecture](#praxiflow-adopt), in place |
@@ -167,6 +167,8 @@ The runtime phase runs only when every static and test step passed. Required too
 
 `--json` prints exactly `{ "ok", "steps": [{ "id", "ok", "durationMs", "findings": [{ "file", "line", "rule", "message", "fix" }] }] }`; `praxiflow schema --output verify` prints its schema (also `cli/schema/verify.schema.json`). A finding in a step that passed is a note and does not change the exit code.
 
+Each run outside CI is remembered on this computer for [`praxiflow view`](#praxiflow-view): results and durations only. `PRAXIS_HISTORY=off` turns that off.
+
 ## praxiflow sync
 
 `praxis.architecture.json` is the source of the agent files. `sync` makes them match it and the code:
@@ -270,15 +272,36 @@ The output is calm: colour only for meaning (green, yellow, red) and bold headin
 
 `praxiflow view` inside a project starts a read-only dashboard on `127.0.0.1`, prints its link and opens the browser (`--no-open` prints the link only; `--port <port>` chooses the port, a free one by default). Ctrl-C stops it (exit code 0). Outside a project it exits 2; a port already in use exits 3. It is for people: there is no `--json`, because agents read the same facts from `status --json`, `doctor --architecture --json`, `explain --json` and `verify --json`. The `view` MCP tool starts the same dashboard without opening a browser and returns its URL, for the agent to give the user.
 
-The page opens with the project's name and four figures (health, architecture findings, files you edited and missing environment variables), each of which jumps to where it comes from, and then three tabs: **Architecture**, **Health** and **API and env**. The address keeps the open tab, and **Refresh** reads the project again. Everything is drawn only from what those commands produce:
+A menu on the left opens one section at a time. The address keeps the section (`#health`) and the project, the button beside the theme switch reads the project again, and the period (3 months, 30 or 7 days) applies to every chart. Everything is drawn only from what the commands, the OpenAPI contract, Git and the history below say:
 
-- **Architecture:** the layers of `praxis.architecture.json` in columns, with an arrow from each layer to every layer it may import (dashed when only another feature's public entry is allowed), the feature modules inside their layer, and `doctor --architecture`'s findings in red with file, line, rule and fix. Choosing a layer, a feature or a finding shows what `praxiflow explain` says about it.
-- **Health:** `doctor --architecture` as a checklist: errors and warnings, files still as Praxis wrote them, files you edited and files today's templates write differently (from the fingerprints), and the remaining drift and known defects. **Run verify --fast** runs `praxiflow verify --fast` with the same engine and streams each step as it finishes (Server-Sent Events). It is the only action on the page.
-- **API and env:** every operation in the project's OpenAPI contract, grouped by its tag; the enabled capabilities; and the environment variables each module declares in `.env.example`, each marked set or missing in the `.env` beside it. Only names are read from `.env`; no value is ever read into a response.
+| Section | What it shows |
+| --- | --- |
+| **Overview** | The command to run next (as `status` says it, or `doctor --architecture` when only the architecture rules are broken), eight figures that open their section, how they moved in the period, findings over time, a table of the features, findings and latest commits, the capabilities and the choices in `praxis.config.json` |
+| **Features** | A card for each feature folder: routes or functions, test files, findings and its last commit. Choosing one lists its findings, routes, changed files and commits beside what `praxiflow explain` says. On Express and Gin a route belongs to the folder that registers it, elsewhere to the feature its tag names |
+| **Architecture** | The layers of `praxis.architecture.json`, with an arrow from each to every layer it may import (dashed when only another feature's public entry is allowed), the features inside their layer, and `doctor --architecture`'s findings with file, line, rule and fix. Choosing a layer, a feature or a finding explains it |
+| **API** | Every operation in the OpenAPI contract by its tag. On Convex the functions, HTTP routes, scheduled jobs and tables; on Supabase the Edge Functions, whether each needs a verified JWT, and the tables. With a filter |
+| **Environment** | The variables each module declares in `.env.example`, each marked set or missing in the `.env` beside it. Only names are read from `.env`; no value is ever read into a response |
+| **Health** | `doctor --architecture` as a checklist, its problems and notes, and what `doctor --fix` would change |
+| **Verify runs** | **Run verify**, in the header and the only action on the page, runs `praxiflow verify --fast` with the same engine and streams each step as it finishes (Server-Sent Events). Below it: how long each run took and whether it passed, the steps of the latest run beside the one before it, and the list |
+| **Trends** | Architecture findings, other problems, edited files, missing variables, features and routes over time |
+| **Files** | How many files are still as Praxis wrote them, `diff --stat` (line counts, never lines), the agent files, and what is left alone |
+| **Activity** | Commits per day and per feature of the last 90 days, from Git, and what is not committed yet |
+| **Add and upgrade** | What `upgrade --dry-run` would change and what it would leave to you, the feature generators, and every capability and module `praxiflow add` accepts, ready to copy |
+| **Projects** | The projects on this computer that `view` or `verify` ran in and that still exist. Choosing one opens it in the same page |
 
-A serverless project (Convex, Supabase) shows its architecture record and doctor, and says that it has no OpenAPI routes to list. A frontend-only project shows doctor and says that it has no layers or API.
+Every chart has its numbers as a table and can be read with the arrow keys. A serverless project lists functions in place of routes. A frontend-only project has no layers, features or API of its own, so its menu leaves those sections out.
 
-Security: the server binds `127.0.0.1` only and every request needs the random per-session token from the printed link (the page then keeps it in an `HttpOnly`, `SameSite=Strict` cookie and removes it from the address bar). A request whose `Host` is not `127.0.0.1:<port>` is refused (DNS rebinding), as is any request with a foreign `Origin` or a cross-site `Sec-Fetch-Site`; `POST /api/verify` also requires the page's own `Origin`. The server serves no project file: its routes are `GET /`, `GET /api/data`, `GET /api/explain?path=<project path>` (absolute paths and `..` are refused), `POST /api/verify` and `GET /fonts/<name>` for the two typefaces the package ships. The page is one document (inline CSS and JavaScript, a strict Content-Security-Policy, no external request) that follows the system's light or dark theme and has a switch for it, with reduced-motion support and keyboard navigation. `view` writes nothing in the project. Tests: `cli/tests/view/view.test.ts`.
+**History.** `view`, `verify` and the `verify` MCP tool each add a line to a file in your own state folder, one file per project, readable only by you:
+
+| System | Folder |
+| --- | --- |
+| macOS | `~/Library/Application Support/praxis/view` |
+| Linux | `$XDG_STATE_HOME/praxis/view`, by default `~/.local/state/praxis/view` |
+| Windows | `%LOCALAPPDATA%\praxis\State\view` |
+
+A line holds the project's folder and name and, for a look at the project, its counts, or for a verify run, the names, results and durations of its steps. It holds no code, no text of a finding and no environment variable, and Praxis sends it nowhere. A look that finds the same counts on the same day adds nothing, and the oldest lines go once the file passes 1 MB. `PRAXIS_HISTORY=off` turns the history off, `PRAXIS_STATE_DIR` moves it, and it is off in CI (`CI` set). Delete the folder to forget everything.
+
+Security: the server binds `127.0.0.1` only and every request needs the random per-session token from the printed link (the page then keeps it in an `HttpOnly`, `SameSite=Strict` cookie and removes it from the address bar). A request whose `Host` is not `127.0.0.1:<port>` is refused (DNS rebinding), as is any request with a foreign `Origin` or a cross-site `Sec-Fetch-Site`; `POST /api/verify` also requires the page's own `Origin`. The server serves no project file: its routes are `GET /`, `GET /api/data`, `GET /api/history`, `GET /api/projects`, `GET /api/explain?path=<project path>` (absolute paths and `..` are refused), `POST /api/verify` and `GET /_next/static/<file>` for the page's own scripts, style and typeface. `project=<id>` chooses another project by an id `GET /api/projects` lists; it is looked up there and is never a path. Git is asked without optional locks, signature checks or a file system monitor, so reading a repository neither changes `.git` nor starts a program its settings name. The page is built with shadcn/ui components from `cli/gallery-app` ahead of a release (`npm --workspace cli run ui:gallery`) and ships with the package: a strict Content-Security-Policy that names its inline scripts by hash, and no external request. It follows the system's light or dark theme and has a switch for it, with reduced-motion support and keyboard navigation. `view` writes nothing in the project. Tests: `cli/tests/view/`.
 
 ## praxiflow templates
 

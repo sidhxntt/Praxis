@@ -1,15 +1,17 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { AddressInfo } from "node:net";
 import path from "node:path";
 import { runExplain } from "../lifecycle/explain";
 import { defaultTemplatesRoot } from "../lifecycle/project";
+import { inlineScripts, isPageAsset, pagesRoot, readPageAsset } from "../ui/pages";
 import { loadVerifyProject } from "../verify/project";
 import { runVerify } from "../verify/runner";
 import type { VerifyOptions } from "../verify/runner";
-import { assembleViewData, ViewData } from "./data";
-import { renderViewPage } from "./page";
+import { assembleViewData, snapshotOf, ViewData } from "./data";
+import { History, openHistory, projectId, recordVerifyRun } from "./history";
+import type { ViewHistory, ViewProjects } from "./types";
 
 /**
  * The local server behind `praxiflow view`. Like the UI gallery's, it binds
@@ -19,9 +21,19 @@ import { renderViewPage } from "./page";
  * which runs praxiflow verify --fast with the same engine and streams each
  * step as a Server-Sent Event.
  *
- * Routes: GET / (the page), GET /api/data (everything the page draws),
- * GET /api/explain?path=<project path> (praxiflow explain), POST /api/verify,
- * and GET /fonts/<name> for the two typefaces the package already ships.
+ * Routes: GET / (the page), GET /api/data (everything the page draws about the
+ * project), GET /api/history (earlier counts and verify runs), GET
+ * /api/projects (the projects view or verify ran in), GET
+ * /api/explain?path=<project path> (praxiflow explain), POST /api/verify, and
+ * GET /_next/static/<file> for the page's own scripts, style and font. The page
+ * is built ahead (cli/gallery-app) and ships with the package.
+ *
+ * data, history, explain and verify take project=<id>, one of the ids
+ * /api/projects lists; without it they are about the project view was started
+ * in. An id is looked up in that list and is never a path.
+ *
+ * Reading the project adds its counts to the history (history.ts), which is
+ * outside the project.
  */
 
 export interface ViewServerOptions {
@@ -32,7 +44,9 @@ export interface ViewServerOptions {
   praxisVersion: string;
   templatesRoot?: string;
   /** Overrides for tests: the data, and the verify engine's options. */
-  data?: () => Promise<ViewData>;
+  data?: (root: string) => Promise<ViewData>;
+  /** What is remembered between runs; the person's own by default. */
+  history?: History;
   verify?: Partial<Pick<VerifyOptions, "steps" | "run" | "findExecutable" | "toolReady" | "env" | "signals">>;
 }
 
@@ -45,39 +59,24 @@ export interface ViewSession {
   close(): Promise<void>;
 }
 
-const PAGE_CSP = [
+const pageCsp = (page: string): string => [
   "default-src 'none'",
-  "script-src 'unsafe-inline'",
-  "style-src 'unsafe-inline'",
-  "img-src data:",
+  `script-src 'self' ${inlineScripts(page)}`,
+  // The charts size and colour their marks with style attributes.
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
+  "img-src 'self' data:",
   "connect-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",
   "frame-ancestors 'none'",
 ].join("; ");
 
-/** The page's typefaces: a fixed list of files inside the package's UI catalog. */
-const FONTS: Record<string, { folder: string; prefix: string }> = {
-  "/fonts/inter-tight.woff2": { folder: "fonts/inter-tight", prefix: "inter-tight-latin-wght-normal." },
-  // Instrument Serif ships once, inside the built gallery, under a hashed name.
-  "/fonts/instrument-serif-italic.woff2": { folder: "gallery/_next/static/media", prefix: "instrument-serif-latin-400-italic." },
-};
-
-/** A font's bytes, or null when this package does not carry it (the page then uses a system face). */
-async function readFont(font: { folder: string; prefix: string }, templatesRoot: string): Promise<Buffer | null> {
-  const folder = path.join(templatesRoot, "ui.catalog", ...font.folder.split("/"));
-  try {
-    const file = (await readdir(folder)).find((name) => name.startsWith(font.prefix) && name.endsWith(".woff2"));
-    return file ? await readFile(path.join(folder, file)) : null;
-  } catch {
-    return null;
-  }
-}
-
 export async function startViewServer(options: ViewServerOptions): Promise<ViewSession> {
   const token = randomBytes(24).toString("base64url");
   const context: Context = {
     options,
+    history: options.history ?? openHistory(),
     token,
     origin: "",
     cookie: "",
@@ -120,6 +119,7 @@ export async function startViewServer(options: ViewServerOptions): Promise<ViewS
 
 interface Context {
   options: ViewServerOptions;
+  history: History;
   token: string;
   origin: string;
   cookie: string;
@@ -149,29 +149,47 @@ async function handle(request: IncomingMessage, response: ServerResponse, contex
     return send(response, 403, "text/plain; charset=utf-8", "Cross-site request rejected");
   }
 
+  const pages = pagesRoot(context.options.templatesRoot ?? defaultTemplatesRoot());
   if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
     // The URL carries the token once; the cookie keeps it for this browser only.
     if (fromQuery) response.setHeader("set-cookie", `${context.cookie}=${context.token}; Path=/; HttpOnly; SameSite=Strict`);
-    return send(response, 200, "text/html; charset=utf-8", renderViewPage(), PAGE_CSP);
+    const page = await readFile(path.join(pages, "view.html"), "utf8");
+    return send(response, 200, "text/html; charset=utf-8", page, pageCsp(page));
   }
-  if (request.method === "GET" && Object.prototype.hasOwnProperty.call(FONTS, url.pathname)) {
-    const font = await readFont(FONTS[url.pathname], context.options.templatesRoot ?? defaultTemplatesRoot());
-    if (font) return send(response, 200, "font/woff2", font);
+  if (request.method === "GET" && isPageAsset(url.pathname)) {
+    const asset = await readPageAsset(pages, url.pathname);
+    if (asset) return send(response, 200, asset.type, asset.bytes);
   }
+  if (request.method === "GET" && url.pathname === "/api/projects") {
+    const projects = await context.history.projects();
+    return sendJson(response, 200, { enabled: context.history.enabled, current: projectId(context.options.root), projects } satisfies ViewProjects);
+  }
+  const root = PROJECT_ROUTES.has(url.pathname) ? await chosenRoot(url, context) : context.options.root;
+  if (root === null) return sendJson(response, 404, { ok: false, error: "Praxis does not know that project. Run praxiflow view in its folder." });
   if (request.method === "GET" && url.pathname === "/api/data") {
-    const data = await (context.options.data ?? (() => assembleViewData({
-      cwd: context.options.root,
-      praxisVersion: context.options.praxisVersion,
-      templatesRoot: context.options.templatesRoot,
-    })))();
+    let data: ViewData;
+    try {
+      data = await (context.options.data ?? ((cwd: string) => assembleViewData({
+        cwd,
+        praxisVersion: context.options.praxisVersion,
+        templatesRoot: context.options.templatesRoot,
+      })))(root);
+    } catch (error) {
+      return sendJson(response, 500, { ok: false, error: error instanceof Error ? error.message : String(error) });
+    }
+    await context.history.sawProject({ root, name: data.project.name, stack: data.stack });
+    await context.history.recordSnapshot(root, snapshotOf(data));
     return sendJson(response, 200, data);
+  }
+  if (request.method === "GET" && url.pathname === "/api/history") {
+    return sendJson(response, 200, { enabled: context.history.enabled, ...await context.history.read(root) } satisfies ViewHistory);
   }
   if (request.method === "GET" && url.pathname === "/api/explain") {
     const target = url.searchParams.get("path") ?? "";
     const refusal = refusePath(target);
     if (refusal) return sendJson(response, 400, { ok: false, error: refusal });
     try {
-      const report = await runExplain(target, { cwd: context.options.root, base: context.options.root });
+      const report = await runExplain(target, { cwd: root, base: root });
       return sendJson(response, 200, report);
     } catch (error) {
       return sendJson(response, 400, { ok: false, error: error instanceof Error ? error.message : String(error) });
@@ -185,13 +203,22 @@ async function handle(request: IncomingMessage, response: ServerResponse, contex
     // The one action: it must come from the page itself.
     if (origin !== context.origin) return send(response, 403, "text/plain; charset=utf-8", "The verify action needs the page's Origin");
     if (context.verifying) return sendJson(response, 409, { ok: false, error: "verify is already running" });
-    return streamVerify(response, context);
+    return streamVerify(response, context, root);
   }
   if (request.method !== "GET" && request.method !== "POST") {
     response.setHeader("allow", "GET, POST");
     return send(response, 405, "text/plain; charset=utf-8", "Method not allowed");
   }
   return send(response, 404, "text/plain; charset=utf-8", "Not found");
+}
+
+const PROJECT_ROUTES = new Set(["/api/data", "/api/history", "/api/explain", "/api/verify"]);
+
+/** The folder of the project a request names, or null for one that is not in the list. */
+async function chosenRoot(url: URL, context: Context): Promise<string | null> {
+  const id = url.searchParams.get("project");
+  if (!id || id === projectId(context.options.root)) return context.options.root;
+  return (await context.history.projects()).find((project) => project.id === id)?.root ?? null;
 }
 
 /**
@@ -208,7 +235,7 @@ export function refusePath(target: string): string | null {
   return null;
 }
 
-async function streamVerify(response: ServerResponse, context: Context): Promise<void> {
+async function streamVerify(response: ServerResponse, context: Context, root: string): Promise<void> {
   context.verifying = true;
   response.statusCode = 200;
   setSecurityHeaders(response);
@@ -220,7 +247,9 @@ async function streamVerify(response: ServerResponse, context: Context): Promise
     if (!response.writableEnded) response.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
   };
   try {
-    const project = loadVerifyProject(context.options.root);
+    const project = loadVerifyProject(root);
+    const startedAt = new Date();
+    const start = performance.now();
     const run = await runVerify({
       project,
       fast: true,
@@ -233,6 +262,8 @@ async function streamVerify(response: ServerResponse, context: Context): Promise
         stepSkipped: (skipped) => event("step-skipped", skipped),
       },
     });
+    // Before "done": the page reads the history again when it hears it.
+    await recordVerifyRun(context.history, run, { source: "view", startedAt, durationMs: performance.now() - start });
     event("done", run.report);
   } catch (error) {
     // A missing tool (exit code 3 on the command line) or a project verify cannot read.

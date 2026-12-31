@@ -52,7 +52,7 @@ flowchart LR
 
 ## Previews
 
-`ui:gallery` builds the gallery page and one live page per template: the real `vite-ts` component, scrolling with its film. The same page is shown in the gallery's preview dialog, at full size from there, and on the website (`/preview`, exported by the same command with the screenshots and fonts). `ui:previews` takes the screenshots with reduced motion. `ui:preview -- <id>` opens one template in the CLI's gallery without touching the shared files.
+`ui:gallery` builds the gallery page (with the page of `praxiflow view` and their licence texts) and one live page per template: the real `vite-ts` component, scrolling with its film. The same page is shown in the gallery's preview dialog, at full size from there, and on the website (`/preview`, exported by the same command with the screenshots and fonts). `ui:previews` takes the screenshots with reduced motion. `ui:preview -- <id>` opens one template in the CLI's gallery without touching the shared files.
 
 ## Design reference
 
@@ -90,7 +90,7 @@ A project keeps the template it was given: `praxiflow add` adds one to a fronten
 
 ## Gallery boundary
 
-The gallery is bundled; only the templates' films come from the network, on demand:
+The gallery page is a Next.js export with shadcn/ui components (`cli/gallery-app`, which also holds the page of `praxiflow view`; both share `components/ui/` and the theme in `app/globals.css`). It is bundled; only the templates' films come from the network, on demand:
 
 1. a local HTTP server binds to a random `127.0.0.1` port;
 2. only known gallery, catalog and preview resources, and media files a lock names, are served;

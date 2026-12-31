@@ -361,16 +361,20 @@ export function createMcpServer(): McpServer {
     },
     async (args: { project?: string; fast?: boolean }) => {
       try {
-        const [{ loadVerifyProject }, { runVerify }, { formatJson }] = await Promise.all([
+        const [{ loadVerifyProject }, { runVerify }, { formatJson }, { openHistory, recordVerifyRun }] = await Promise.all([
           import("../verify/project"),
           import("../verify/runner"),
           import("../verify/format"),
+          import("../view/history"),
         ]);
+        const startedAt = new Date();
+        const start = performance.now();
         const run = await runVerify({
           project: loadVerifyProject(projectDirectory(args.project)),
           fast: args.fast ?? false,
           praxisVersion: praxisVersion(),
         });
+        await recordVerifyRun(openHistory(), run, { source: "mcp", startedAt, durationMs: performance.now() - start });
         // The CLI's --json document, field for field. A failing step is an answer, not a tool failure.
         return result(JSON.parse(formatJson(run.report)));
       } catch (error) {
@@ -694,7 +698,7 @@ function registerViewTool(
     {
       title: "Open the project dashboard",
       description:
-        "praxiflow view: starts the read-only dashboard of a generated project on 127.0.0.1 and returns its URL at once; give the URL to the user to open. It keeps serving while this MCP server runs, and calling it again for the same project returns the same dashboard. The URL carries a session token: give it to the user only. Writes nothing in the project.",
+        "praxiflow view: starts the read-only dashboard of a generated project on 127.0.0.1 and returns its URL at once; give the URL to the user to open. It keeps serving while this MCP server runs, and calling it again for the same project returns the same dashboard. The URL carries a session token: give it to the user only. The page can also open the user's other Praxis projects on this computer. Writes nothing in the project; counts and verify results are kept in the user's own state folder.",
       inputSchema: {
         ...projectInput,
         port: z.number().int().min(0).max(65535).optional().describe("Port to serve on; a free one by default. Ignored when the project's dashboard is already running."),

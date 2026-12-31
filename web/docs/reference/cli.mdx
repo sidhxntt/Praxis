@@ -575,7 +575,7 @@ npx praxiflow status
 praxiflow view [--project <dir>] [--port <port>] [--no-open]
 ```
 
-Starts a read-only dashboard on `127.0.0.1`. It opens with four figures (health, architecture findings, edited files and missing environment variables), then three tabs: the architecture map, health with a button that runs `verify --fast`, and the API routes with the environment variable names. It follows your system's light or dark theme and has a switch for it. Press Ctrl-C to stop it.
+Starts a read-only dashboard on `127.0.0.1`. It opens on the command to run next, the main figures, findings over time, your features and the latest commits. The menu has a section each for features, architecture, API, environment, health, verify runs, trends, files, activity, what you can add, and your other Praxis projects. It follows your system's light or dark theme and has a switch for it. Press Ctrl-C to stop it.
 
 | Flag | What it does |
 | --- | --- |
@@ -588,6 +588,8 @@ npx praxiflow view --no-open
 ```
 
 Result: a `http://127.0.0.1:...` link that carries a session token. Do not share it.
+
+The trends and verify runs come from a history that `view` and `verify` keep in your own state folder: counts, step names, results and durations. It holds no code and no environment variable, and it is never sent anywhere. Set `PRAXIS_HISTORY=off` to turn it off.
 
 ## Generate an API client
 

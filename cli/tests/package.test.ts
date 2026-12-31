@@ -46,7 +46,7 @@ describe("published package contents", () => {
     expect(files).toContain("dist/capability-specs.json");
     expect(files).toContain("README.md");
     expect(files).toContain("LICENSE.txt");
-    expect(files).toContain("templates/ui.catalog/gallery/index.html");
+    expect(files).toEqual(expect.arrayContaining(["index.html", "view.html", "THIRD-PARTY-LICENSES.txt"].map((file) => `templates/ui.catalog/gallery/${file}`)));
     expect(files.some((file) => file.startsWith("templates/ui.catalog/gallery/_next/static/") && file.endsWith(".js")))
       .toBe(true);
     expect(files.some((file) => file.startsWith("templates/ui.catalog/gallery/_next/static/") && file.endsWith(".css")))
@@ -124,9 +124,13 @@ describe("published package contents", () => {
   // in tests/adopt/stacks/<id>/budget.json, so these three stay what they are.
   // Keeping stored Idempotency-Key answers with the credentials that got them is 4 kB of template
   // code and tests; the unpacked budget has 20 kB more, with some room for fixes like it.
-  const PACKED_BUDGET = 8_300_000;
-  const UNPACKED_BUDGET = 16_130_000;
-  const ENTRY_BUDGET = 1_756;
+  // The dashboard of praxiflow view and the gallery on shadcn/ui: React, Radix UI and Recharts are
+  // one shared build for the two pages, with their licence texts. With the server's part of it (the
+  // history, Git and the features) that is 671 kB more and 124 kB packed, 1.5 per cent; the
+  // gallery's old hero and its five font files went.
+  const PACKED_BUDGET = 8_420_000;
+  const UNPACKED_BUDGET = 16_800_000;
+  const ENTRY_BUDGET = 1_760;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();

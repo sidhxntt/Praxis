@@ -76,7 +76,8 @@ async function dispatch(
       return;
     case "verify": {
       const { runVerifyCommand } = await import("../verify/command");
-      const code = await runVerifyCommand(command, { write, praxisVersion: (dependencies.version ?? praxisVersion)() });
+      const { openHistory } = await import("../view/history");
+      const code = await runVerifyCommand(command, { write, praxisVersion: (dependencies.version ?? praxisVersion)(), history: openHistory() });
       // The report is printed; the entry point only sets the exit code (1: problems found).
       if (code !== 0) throw new ReportedError(code);
       return;

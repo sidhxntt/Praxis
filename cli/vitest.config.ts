@@ -10,5 +10,8 @@ export default defineConfig({
     // checks). They take 1 to 2 s alone, but pass the 5 s default when the
     // suite runs in parallel on a busy machine.
     testTimeout: 30_000,
+    // What view and verify remember goes to the person's own state folder:
+    // a test that wants it passes a History of its own.
+    env: { PRAXIS_HISTORY: "off" },
   },
 });

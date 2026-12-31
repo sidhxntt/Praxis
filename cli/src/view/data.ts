@@ -5,122 +5,32 @@ import { praxisVersion } from "../config/record";
 import { asConfigV4, resolveModules } from "../config/resolver";
 import { layerForPath, STACK_DESCRIPTORS } from "../foundation";
 import { parseDocument } from "../lifecycle/client/openapi";
+import { readProjectFiles } from "../lifecycle/architecture";
+import { runDiff } from "../lifecycle/diff";
 import { DoctorFinding, runDoctor } from "../lifecycle/doctor";
 import { isProvenanceFile, readFingerprints } from "../lifecycle/fingerprints";
 import { displayModuleId } from "../lifecycle/modules";
 import { defaultTemplatesRoot, findProjectRoot, loadProject, ProjectNotFoundError } from "../lifecycle/project";
+import { runStatus, StatusReport } from "../lifecycle/status";
 import { hasArchitectureRecord, readArchitectureRecord } from "../lifecycle/sync";
+import { runUpgrade } from "../lifecycle/upgrade";
+import { ACTIVITY_DAYS, Commit, readActivity } from "./activity";
+import { describeFeatures, featureOfRoutes, placeOfFile, serverlessParts } from "./features";
+import { HistorySnapshot, VIEW_DATA_VERSION, ViewCommit, ViewData, ViewEdge, ViewEnvGroup, ViewFinding, ViewLayer, ViewRoute } from "./types";
 
 /**
  * What `praxiflow view` shows, assembled only from what the existing commands
- * and modules produce: praxis.config.json and praxis.architecture.json (as
- * status reads them), doctor --architecture, the fingerprints, the composition
- * plan (the environment variables each module declares) and the OpenAPI
- * contract. No new analysis: the dashboard draws these.
+ * and modules produce: praxis.config.json and praxis.architecture.json,
+ * status, doctor --architecture, diff --stat, upgrade --dry-run, the
+ * fingerprints, the composition plan (the environment variables each module
+ * declares), the OpenAPI contract and Git's log. No new analysis: the
+ * dashboard draws these.
  *
  * Environment files are read for variable names only. A value is never kept,
  * so nothing here can send one.
  */
 
-export const VIEW_DATA_VERSION = 1;
-
-export interface ViewFinding {
-  severity: "error" | "warning" | "info";
-  code: string;
-  message: string;
-  file: string | null;
-  line: number | null;
-  rule: string | null;
-  fix: string | null;
-  /** The layer the file is in, for architecture findings. */
-  layer: string | null;
-}
-
-export interface ViewLayer {
-  id: string;
-  description: string;
-  paths: string[];
-  /** Other layers it may import (its own files always); "*" for any. */
-  mayImport: string[];
-  generators: string[];
-}
-
-export interface ViewEdge {
-  from: string;
-  to: string;
-  /** "<layer>:public": only another feature's public files. */
-  publicOnly: boolean;
-}
-
-export interface ViewRoute {
-  method: string;
-  path: string;
-  operationId: string | null;
-  summary: string | null;
-}
-
-export interface ViewEnvGroup {
-  /** The module that declares the variables, as praxiflow add names it (capability.sentry, auth.jwt, server.express). */
-  module: string;
-  /** The .env.example that lists them, project-relative. */
-  file: string;
-  variables: Array<{ name: string; inEnv: boolean }>;
-}
-
-export interface ViewData {
-  schemaVersion: typeof VIEW_DATA_VERSION;
-  project: { name: string; root: string; writtenBy: string | null; runningVersion: string };
-  /** server, serverless, or frontend for a project without a backend. */
-  kind: "server" | "serverless" | "frontend";
-  /** Display name of the backend ("TypeScript + Express"), or "Frontend only". */
-  stack: string;
-  backend: string | null;
-  frontend: string | null;
-  architecture: {
-    /** True when the project has praxis.architecture.json; without it the rest is empty. */
-    record: boolean;
-    /** Folder of the backend ("" for the root): every layer path is relative to it. */
-    root: string;
-    layers: ViewLayer[];
-    edges: ViewEdge[];
-    /** The layer that holds feature modules and the folder they live in. */
-    modules: { layer: string; root: string; features: string[] } | null;
-    /** doctor --architecture's errors and warnings, with file, line, rule and fix. */
-    violations: ViewFinding[];
-    /** Said when part of the panel does not apply. */
-    note: string | null;
-  };
-  health: {
-    ok: boolean;
-    errors: number;
-    warnings: number;
-    fingerprints: "valid" | "missing" | "invalid";
-    files: {
-      /** Files the fingerprints record. */
-      tracked: number;
-      /** Tracked files still exactly as Praxis wrote them. */
-      untouched: number;
-      edited: string[];
-      /** Files today's templates write differently (praxiflow upgrade). */
-      upgraded: string[];
-    };
-    /** doctor's errors and warnings that are not architecture findings. */
-    problems: ViewFinding[];
-    /** What verify runs here, or why it does not. */
-    verify: { available: boolean; note: string | null };
-  };
-  api: {
-    /** The OpenAPI contract, project-relative, or null. */
-    contract: string | null;
-    /** Why there are no routes, when there are none to list. */
-    note: string | null;
-    groups: Array<{ name: string; routes: ViewRoute[] }>;
-    capabilities: string[];
-    env: ViewEnvGroup[];
-    /** .env files found next to the .env.example files, project-relative. */
-    envFiles: string[];
-  };
-}
+export * from "./types";
 
 export interface ViewDataOptions {
   cwd?: string;
@@ -150,7 +60,15 @@ export async function assembleViewData(options: ViewDataOptions = {}): Promise<V
   const recorded = await hasArchitectureRecord(root);
   const record = recorded ? (await readArchitectureRecord(root)).record : undefined;
 
-  const doctor = await runDoctor({ cwd: root, praxisVersion: running, templatesRoot, architecture: true });
+  const common = { cwd: root, praxisVersion: running, templatesRoot };
+  const [doctor, status, changes, upgrade, git, files] = await Promise.all([
+    runDoctor({ ...common, architecture: true }),
+    runStatus(common),
+    changesSinceGeneration(common),
+    plannedUpgrade(common),
+    readActivity(root),
+    record ? readProjectFiles(root) : new Map<string, string>(),
+  ]);
   const findings = doctor.findings.map((finding) => toViewFinding(finding, record));
   const violations = findings.filter((finding) => finding.code === "architecture" && finding.severity !== "info");
 
@@ -197,6 +115,8 @@ export async function assembleViewData(options: ViewDataOptions = {}): Promise<V
 
   const problems = findings.filter((finding) =>
     finding.code !== "architecture" && finding.severity !== "info");
+  const notes = findings.filter((finding) =>
+    finding.severity === "info" && finding.code !== "files-edited" && finding.code !== "upgrade-available");
   const errors = doctor.summary.errors;
   const warnings = doctor.summary.warnings;
 
@@ -226,6 +146,14 @@ export async function assembleViewData(options: ViewDataOptions = {}): Promise<V
     ? [...record.capabilities]
     : backend ? [...backend.capabilities.resolved] : [];
   const { env, envFiles } = await environment(root, project.config, templatesRoot);
+  const { functions, tables } = record ? serverlessParts(record, files) : { functions: [], tables: [] };
+  if (record) {
+    const served = featureOfRoutes(record, files, groups);
+    for (const group of groups) for (const route of group.routes) route.feature = served.get(`${route.method} ${route.path}`) ?? null;
+  }
+  const features = record
+    ? describeFeatures({ record, files, groups, functions, findings: [...violations, ...problems], changed: changes.entries.map((entry) => entry.path), commits: git.commits })
+    : [];
 
   const verifyNote = kind === "frontend"
     ? "Runs the frontend's lint, typecheck and tests (--fast leaves out the runtime phase)."
@@ -238,6 +166,9 @@ export async function assembleViewData(options: ViewDataOptions = {}): Promise<V
     stack: backendId ? STACK_DESCRIPTORS[backendId].name : "Frontend only",
     backend: backendId,
     frontend: v4.frontend ? `${v4.frontend.framework} (${v4.frontend.language})` : null,
+    facts: configFacts(v4),
+    next: nextStep(status, violations),
+    features,
     architecture: {
       record: Boolean(record),
       root: record?.root ?? "",
@@ -256,9 +187,111 @@ export async function assembleViewData(options: ViewDataOptions = {}): Promise<V
       fingerprints: doctor.fingerprints,
       files: { tracked: tracked.length, untouched, edited: [...edited].sort(), upgraded: [...upgraded].sort() },
       problems,
+      notes,
+      fixes: doctor.fixes.filter((fix) => fix.status === "planned").map(({ file, detail }) => ({ file, detail })),
       verify: { available: true, note: verifyNote },
     },
-    api: { contract: contractPath, note: apiNote, groups, capabilities, env, envFiles },
+    api: { contract: contractPath, note: apiNote, groups, functions, tables, capabilities, env, envFiles },
+    changes: { ...changes, excluded: [...(v4.exclude ?? [])] },
+    agentFiles: status.agentFiles,
+    addable: status.addable,
+    upgrade: { ...status.upgrade, ...upgrade },
+    activity: { ...git, days: ACTIVITY_DAYS, commits: git.commits.map((commit) => describeCommit(commit, record)) },
+  };
+}
+
+/** The counts the history keeps of one look at the project. */
+export function snapshotOf(data: ViewData): Omit<HistorySnapshot, "at"> {
+  return {
+    errors: data.health.errors,
+    warnings: data.health.warnings,
+    findings: data.architecture.violations.length,
+    problems: data.health.problems.length,
+    edited: data.health.fingerprints === "valid" ? data.health.files.edited.length : null,
+    missingEnv: data.api.env.reduce((count, group) => count + group.variables.filter((variable) => !variable.inEnv).length, 0),
+    features: data.features.length,
+    operations: data.api.groups.reduce((count, group) => count + group.routes.length, 0) + data.api.functions.length,
+  };
+}
+
+/** status does not run the architecture rules, so a broken one comes before "everything is in place" and before an upgrade. */
+function nextStep(status: StatusReport, violations: readonly ViewFinding[]): ViewData["next"] {
+  const broken = violations.filter((finding) => finding.severity === "error").length;
+  if (broken > 0 && status.doctor.errors === 0 && !/^npx /.test(status.next.command)) {
+    return {
+      command: "praxiflow doctor --architecture",
+      reason: `${broken === 1 ? "1 place breaks" : `${broken} places break`} the architecture rules; each finding says how to fix it.`,
+    };
+  }
+  return status.next;
+}
+
+function configFacts(config: ReturnType<typeof asConfigV4>): ViewData["facts"] {
+  const { backend, frontend } = config;
+  const list = (items: readonly string[]) => (items.length ? items.join(", ") : "none");
+  const facts: ViewData["facts"] = [{ label: "Shape", value: config.shape }];
+  const fact = (label: string, value: string | null | undefined) => {
+    if (value) facts.push({ label, value });
+  };
+  if (backend) {
+    fact("Backend", STACK_DESCRIPTORS[backend.architecture === "server" ? backend.stack : backend.platform].name);
+    if (backend.architecture === "server") fact("Database", backend.database);
+    fact("Sign-in", [backend.auth.provider, backend.auth.social && "social", backend.auth.fineGrained && "roles and permissions"].filter(Boolean).join(", "));
+    if (backend.architecture === "server") {
+      fact("Deployment", list(backend.deployment));
+      fact("Infrastructure", list([backend.infrastructure.kubernetes ? "Kubernetes" : "", backend.infrastructure.terraform ? `Terraform (${backend.infrastructure.terraform})` : ""].filter(Boolean)));
+    } else {
+      fact("Environments", list(backend.environments));
+    }
+  }
+  if (frontend) {
+    fact("Frontend", `${frontend.framework} (${frontend.language})`);
+    fact("Styling", frontend.styling);
+    fact("Landing page", frontend.ui.mode === "template" ? frontend.ui.style : "starter page");
+    fact("Frontend deployment", list(frontend.deployment));
+  }
+  if (config.packageManager) fact("Package manager", [config.packageManager, config.packageManagerVersion].filter(Boolean).join(" "));
+  return facts;
+}
+
+/** diff --stat. The page still opens when it cannot run. */
+async function changesSinceGeneration(options: { cwd: string; praxisVersion: string; templatesRoot: string }): Promise<Omit<ViewData["changes"], "excluded">> {
+  try {
+    const report = await runDiff({ ...options, stat: true });
+    return {
+      entries: report.entries.map(({ path: file, status, additions, deletions, binary, secret }) =>
+        ({ path: file, status, additions, deletions, binary, secret: secret === true })),
+      lockfiles: report.lockfiles,
+      note: report.versionNote ?? null,
+    };
+  } catch (error) {
+    return { entries: [], lockfiles: [], note: `praxiflow diff could not run: ${messageOf(error)}` };
+  }
+}
+
+/** upgrade --dry-run, which refuses a project written by a newer Praxis. */
+async function plannedUpgrade(options: { cwd: string; praxisVersion: string; templatesRoot: string }): Promise<Pick<ViewData["upgrade"], "applied" | "manual" | "notes">> {
+  try {
+    const { applied, manual, notes, layoutChange } = await runUpgrade({ ...options, dryRun: true });
+    return { applied, manual, notes: layoutChange ? [layoutChange.message, ...notes] : notes };
+  } catch (error) {
+    return { applied: [], manual: [], notes: [messageOf(error)] };
+  }
+}
+
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+function describeCommit(commit: Commit, record: Parameters<typeof placeOfFile>[0]): ViewCommit {
+  const places = commit.files.map((file) => placeOfFile(record, file));
+  const names = (values: Array<string | null>) => [...new Set(values.filter((value): value is string => value !== null))].sort();
+  return {
+    hash: commit.hash,
+    at: commit.at,
+    author: commit.author,
+    subject: commit.subject,
+    files: commit.files.length,
+    features: names(places.map((place) => place.feature)),
+    layers: names(places.map((place) => place.layer)),
   };
 }
 
