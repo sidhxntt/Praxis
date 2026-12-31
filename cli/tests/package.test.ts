@@ -128,8 +128,9 @@ describe("published package contents", () => {
   // one shared build for the two pages, with their licence texts. With the server's part of it (the
   // history, Git and the features) that is 671 kB more and 124 kB packed, 1.5 per cent; the
   // gallery's old hero and its five font files went.
-  const PACKED_BUDGET = 8_420_000;
-  const UNPACKED_BUDGET = 16_800_000;
+  // Recharts 3.11 is 83 kB more than 3.8, 20 kB packed.
+  const PACKED_BUDGET = 8_440_000;
+  const UNPACKED_BUDGET = 16_885_000;
   const ENTRY_BUDGET = 1_760;
 
   it("stays inside the package size budget", async () => {

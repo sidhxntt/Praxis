@@ -693,7 +693,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-immer 10.2.0, immer 11.2.26
+immer 11.2.26
 Licence: MIT
 
 MIT License
@@ -915,7 +915,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-recharts 3.8.0
+recharts 3.11.3
 Licence: MIT
 
 The MIT License (MIT)
@@ -941,7 +941,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ========================================================================
-reselect 5.1.1, reselect 5.4.0
+reselect 5.2.0, reselect 5.4.0
 Licence: MIT
 
 The MIT License (MIT)
@@ -1010,7 +1010,7 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 
 ========================================================================
-victory-vendor 37.4.1
+victory-vendor 38.2.1
 Licence: MIT AND ISC AND BSD-3-Clause
 
 The MIT License (MIT)
