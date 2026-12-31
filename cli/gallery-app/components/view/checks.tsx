@@ -52,7 +52,7 @@ export function RunButton() {
   const { verify, section } = useView();
   return (
     <Button id="verify-run" size="sm" disabled={verify.running} onClick={() => { if (section !== "verify") location.hash = "verify"; verify.run(); }}>
-      {verify.running ? <LoaderCircleIcon className="animate-spin" /> : <PlayIcon />}{verify.running ? "Running…" : "Run verify"}
+      {verify.running ? <LoaderCircleIcon className="animate-spin" /> : <PlayIcon />}<span className="max-sm:sr-only">{verify.running ? "Running…" : "Run verify"}</span>
     </Button>
   );
 }

@@ -112,9 +112,9 @@ function Main() {
       <header className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background px-4 lg:px-6">
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
-        <h1 ref={title} tabIndex={-1} className="shrink-0 text-base font-medium outline-none">{SECTIONS[section]}</h1>
+        <h1 ref={title} tabIndex={-1} className="truncate text-base font-medium outline-none md:shrink-0">{SECTIONS[section]}</h1>
         <p id="subtitle" className="ml-2 hidden min-w-0 truncate text-sm text-muted-foreground md:block">{about}</p>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           <Button id="refresh" variant="ghost" size="icon" aria-label="Read the project again" onClick={refresh}><RefreshCwIcon className={cn(refreshing && "animate-spin")} /></Button>
           <ThemeToggle />
           <RunButton />

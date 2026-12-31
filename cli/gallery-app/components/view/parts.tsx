@@ -41,7 +41,7 @@ export function Panel({ title, count, description, action, children, className, 
       <CardHeader>
         <CardTitle className="flex items-center gap-2"><h2>{title}</h2>{count !== undefined && <Count>{count}</Count>}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
-        {action && <CardAction>{action}</CardAction>}
+        {action && <CardAction className="max-sm:col-span-full max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-auto max-sm:mt-2 max-sm:justify-self-start">{action}</CardAction>}
       </CardHeader>
       <CardContent className="min-w-0">{children}</CardContent>
     </Card>

@@ -79,7 +79,7 @@ describe("praxiflow view in a browser", () => {
     }
   }), 90_000);
 
-  it("fits a phone, with the menu in a sheet", () => onPage({ width: 390 }, async (page) => {
+  it.each([390, 320])("fits a phone of %i pixels, with the menu in a sheet", (width) => onPage({ width }, async (page) => {
     for (const section of SECTIONS) {
       await page.getByRole("button", { name: "Toggle Sidebar" }).click();
       await open(page, section);
