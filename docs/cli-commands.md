@@ -231,7 +231,7 @@ A relative path is taken from the current folder, and the project is the one tha
 `praxiflow` alone inside a project, or `praxiflow status`, prints one screen:
 
 ```text
-api  . · Praxis 2.8.0
+api  . · Praxis 2.9.0
 
 Architecture
   Backend       TypeScript + Express (server)
@@ -242,7 +242,7 @@ Architecture
 Health
   ✓ doctor: no drift
   ✗ agent files: 2 stale: praxis.architecture.json, AGENTS.md
-  ✓ version: up to date (2.8.0)
+  ✓ version: up to date (2.9.0)
 
 Can be added
   Modules       auth.jwt, auth.clerk, auth.supabase, auth.social,
