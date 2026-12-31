@@ -83,7 +83,12 @@ describe("praxiflow view in a browser", () => {
     for (const section of SECTIONS) {
       await page.getByRole("button", { name: "Toggle Sidebar" }).click();
       await open(page, section);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), section).toBeLessThanOrEqual(0);
+      // Names what sticks out: fonts differ between systems, so it may do so on one only.
+      expect(await page.evaluate(() => {
+        if (document.documentElement.scrollWidth <= window.innerWidth) return [];
+        const wide = [...document.querySelectorAll("body *")].filter((element) => element.getBoundingClientRect().right > window.innerWidth);
+        return [`${document.documentElement.scrollWidth} of ${window.innerWidth}`, ...wide.slice(-6).map((element) => `${element.tagName} ${element.getBoundingClientRect().right} ${element.getAttribute("class")}: ${element.textContent?.slice(0, 60)}`)];
+      }), section).toEqual([]);
     }
   }), 60_000);
 
