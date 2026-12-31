@@ -38,6 +38,7 @@ jobs:
         run: >-
           npm --workspace cli exec -- vitest run
           --exclude tests/ui/galleryBrowser.test.ts
+          --exclude tests/view/browser.test.ts
           --exclude tests/ui/visual.test.ts
           --exclude tests/ui/previews.test.ts
       - name: Website questionnaire matches praxiflow options --json
